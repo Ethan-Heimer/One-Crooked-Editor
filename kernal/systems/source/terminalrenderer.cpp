@@ -80,15 +80,22 @@ TerminalRenderer::TerminalRenderer(API::SystemID SID, Events::RequestBus* reques
 TerminalRenderer::~TerminalRenderer(){};
 
 CrookedEditor::API::SystemStartOptions TerminalRenderer::Start(){
+    if(!pImpl)
+        return API::SystemStartOptions{.SeperateThread = false, .SkipUpdateLoop = true};
+
     return pImpl->Start();
 }
 
 bool TerminalRenderer::Update(){
+    if(!pImpl)
+        return true;
+
     return pImpl->Update();
 }
 
 void TerminalRenderer::Stop(CrookedEditor::API::SystemTerminateReasons reason){
-    pImpl->Stop(reason);
+    if(pImpl)
+        pImpl->Stop(reason);
 }
 
 std::shared_ptr<CrookedEditor::API::ISystem> TerminalRenderer::Instanciate(CrookedEditor::API::SystemID SID, 

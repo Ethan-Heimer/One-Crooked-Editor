@@ -113,15 +113,22 @@ TextEditor::TextEditor(API::SystemID SID, Events::RequestBus* requestBus)
 TextEditor::~TextEditor() = default;
 
 CrookedEditor::API::SystemStartOptions TextEditor::Start(){
+    if(!pImpl)
+        return API::SystemStartOptions{.SeperateThread = false, .SkipUpdateLoop = true};
+
     return pImpl->Start();
 }
 
 bool TextEditor::Update(){
+    if(!pImpl)
+        return true;
+
     return pImpl->Update();
 }
 
 void TextEditor::Stop(CrookedEditor::API::SystemTerminateReasons reasons){
-    pImpl->Stop(reasons);
+    if(pImpl)
+        pImpl->Stop(reasons);
 }
 
 std::shared_ptr<CrookedEditor::API::ISystem> TextEditor::Instanciate(CrookedEditor::API::SystemID SID, 

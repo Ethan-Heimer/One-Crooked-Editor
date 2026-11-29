@@ -1,7 +1,7 @@
 #! /bin/bash
 
 cd build
-cmake .. -DCMAKE_BUILD_TYPE=empty
+cmake .. -DCMAKE_BUILD_TYPE=Release
 make
 
 cd bin

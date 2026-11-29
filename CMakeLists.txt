@@ -13,8 +13,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-add_compile_options(-O3)
-#add_compile_options(-Wall -Wextra)
+message("Building for ${CMAKE_BUILD_TYPE}")
 
 message(STATUS "C Compiler:   ${CMAKE_C_COMPILER}")
 message(STATUS "C++ Compiler: ${CMAKE_CXX_COMPILER}")
@@ -29,8 +28,12 @@ add_executable(${NAME}
     ${SOURCE_FILES}
 )
 
-# target_compile_options(${NAME} PRIVATE -fsanitize=address -fno-omit-frame-pointer -g)
-target_link_options(${NAME} PRIVATE -fsanitize=address -g)
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    target_compile_options(${NAME} PRIVATE -O3)
+elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    target_compile_options(${NAME} PRIVATE -fsanitize=address -fno-omit-frame-pointer -g)
+    target_link_options(${NAME} PRIVATE -fsanitize=address)
+endif()
 
 target_link_libraries(${NAME} PRIVATE editor)
 target_link_libraries(${NAME} PRIVATE tuirenderer)
@@ -63,3 +66,5 @@ target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/types
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/constants")
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/interfaces")
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/renderingcommands")
+
+# copy API files

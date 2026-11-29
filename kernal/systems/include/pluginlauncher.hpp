@@ -1,10 +1,24 @@
 #pragma once
 
-#include <string_view>
+#include "isystem.hpp"
 
-namespace  CrookedEditor::Application{
-    class PluginLauncher{
+namespace  CrookedEditor::Systems{
+    class PluginLauncher : public API::ISystem{
         public:
-            void LaunchPluginsIn(std::string_view path);
+            PluginLauncher();
+            PluginLauncher(API::SystemID SID, Events::RequestBus* eventBus); 
+
+            ~PluginLauncher();
+
+            API::SystemStartOptions Start();
+            bool Update();
+            void Stop(API::SystemTerminateReasons reason);
+
+            std::shared_ptr<API::ISystem> Instanciate(API::SystemID SID, 
+                    Events::RequestBus* requestBus) const;
+
+        private:
+            struct Impl;
+            std::unique_ptr<Impl> pImpl;
     };
 }

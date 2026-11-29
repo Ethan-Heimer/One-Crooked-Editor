@@ -1,4 +1,5 @@
 #include "runtimecore.hpp"
+#include "pluginlauncher.hpp"
 #include "runtimeevents.hpp"
 #include "inputhandler.hpp"
 #include "terminalrenderer.hpp"
@@ -29,6 +30,7 @@ RuntimeCore::RuntimeCore(int argc, char** argv){
     SystemManager.StartSystem<Systems::InputHandler>();
     SystemManager.StartSystem<Systems::TerminalRenderer>();
     SystemManager.StartSystem<Systems::TextEditor>();
+    SystemManager.StartSystem<Systems::PluginLauncher>();
 
     while(!quit){
         ResourceManager.CleanUp();
@@ -37,6 +39,7 @@ RuntimeCore::RuntimeCore(int argc, char** argv){
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
+    log << "Quitting..." << std::endl;
     SystemManager.StopAll();
     ResourceManager.Quit();
 
