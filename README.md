@@ -6,6 +6,15 @@ I don't want to make things 'perfect' until I have to, meaining a disorganized c
 
 *I DO NOT USE AI TOOLS*
 
+# build
+
+- `./build.sh` for debug build
+- `./install.sh` to install on machine
+
+# run
+
+`CrookedEditor file=<file name>`
+
 # Requrements
  - Unix System
  - True color & DEC 2026 Syncronization modes **(Most modern terminals should support this. Alacritty, Ghostty, & ITerm2 are supported)**
@@ -13,7 +22,36 @@ I don't want to make things 'perfect' until I have to, meaining a disorganized c
 looking for [documentation](https://github.com/Ethan-Heimer/One-Crooked-Editor/wiki)?
 
 # Updates!
-## 11/25/2026
+## 11/28/2026
+V0.011 stablizes V0.010 and hardens the editors runtime. Things can unsubscribe from the request bus, and all functions have
+the ability to send an error message. A logger is now built in and can be used with the "API::RuntimeLog" request. A few 
+concurrency related crashes are also fixed. But, the most important update is the ability to make rudementry *plugins*!
+
+### Plugins
+To create a plugin:
+ 1. run the `getdevheaders.sh` script, or build the project. A directory with the name `crookededitorapi` can be found in the `build` directory with all API headers.
+ 2. link the `crookededitorapi` dir to whatever project and build syste you are working with
+ 3. create an entry point by using the function signature `void start(Events::RequestBus&)`. wrap this function in `extern "C"`.
+ 4. build as a shared library (.so or .dylib) and place that artifact in a `plugins` directory next to the `CrookedEditor` binary. 
+
+More valid plugin directories will be possable in the future, such as `~/.config/crookededitor/plugins`. The capabilities of plugins are 
+limited, but will obviously be expanded. The first plugin I will be making is one to simulate *netrw* and will require
+parts of the renderer and system manager to be exposed in the API. 
+
+That said, plugins can capture input and log, so thats cool!
+
+### Variable Startup Args
+The editor now supports variable startup arguments on launch. Executing `CrookedEditor file="main.cpp" arg1=20 arg2="hello" arg3=false`
+will create 4 field in the runtime's config vault:
+ - 'file' of type `string` with value 'main.cpp'
+ - 'arg1' of type `int` with value 20
+ - 'arg2' of type `string` with value 'hello'
+ - 'arg3' of type `bool` with value false
+
+`file` is important, as the editor specifically looks for this field to get the file to edit. Plugins can get any field
+using the requests for the config vault.
+
+## 11/25/2026 
 V0.010 is in main, althought a bit unsable. 
 
 I feel that the main archetectural things are done! But I want to develop a testing harness around the editor to make it more robust
