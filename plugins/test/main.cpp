@@ -1,11 +1,8 @@
-#include <fstream>
+#include "requestbus.hpp"
+#include "runtimeevents.hpp"
 
 extern "C"{
-    void start(){
-        std::ofstream output{"testoutput.txt"};
-
-        output << "Hello World 5000";
-
-        output.close();
+    void start(Events::RequestBus& requestBus){
+        auto _ = requestBus.SendRequest<CrookedEditor::API::RuntimeLog>("Hello from a plugin!");
     }
 }

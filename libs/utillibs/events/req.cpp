@@ -1,7 +1,9 @@
 #include "requestbus.hpp"
+#include "requests.hpp"
 #include <expected>
 #include <iostream>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 
 
@@ -29,40 +31,73 @@ struct CopyTest : public Events::IRequest<std::string, CopyTracer>{};
 struct CopyTest2 : public Events::IRequest<CopyTracer, int>{};
 struct VoidTest : public Events::IRequest<void, int>{};
 struct Void2Test : public Events::IRequest<void, int>{};
+struct RemoveTest : public Events::IRequest<void, int, int>{};
+
+struct RequestTest{
+    Events::Request<RequestTest, void, int> test;
+
+    void Send(){
+        auto _ = test.Send(100);
+    }
+};
 
 int main(){
+    //reqest test
+    RequestTest rt;
+    auto func = [&](auto arg){
+        std::cout << arg << std::endl;
+    };
+
+    rt.test.On(func);
+    rt.Send();
+    rt.test.RemoveCallback(func);
+    rt.Send();
+
+    // request bus test 
     Events::RequestBus bus;
     std::unordered_map<std::string, std::string> config;
 
-    bus.AddRequest<AddConfig>([&](const std::pair<std::string, std::string>& pair){
+    std::ignore = bus.AddRequest<AddConfig>([&](const std::pair<std::string, std::string>& pair){
         config[pair.first] = pair.second;
         return pair.second;
     });
 
-    bus.AddRequest<GetConfig>([&](const std::string& key) -> GetConfig::request_return_type{
+    std::ignore = bus.AddRequest<GetConfig>([&](const std::string& key) -> GetConfig::request_return_type{
         if(!config.contains(key))
             return std::unexpected<std::string>("Key Not Found");
         else 
             return config[key];
     });
 
-    bus.AddRequest<CopyTest>([&](const CopyTracer& tracer){
+    std::ignore = bus.AddRequest<CopyTest>([&](const CopyTracer& tracer){
         return "Test";
     });
 
-    /*
-    bus.AddRequest<VoidTest>([&](int x){
+    std::ignore = bus.AddRequest<VoidTest>([&](int x){
         std::cout << x << std::endl;
     });
-    */
 
-    bus.ListenForEvent<VoidTest>([](int x){
+    std::ignore = bus.ListenForEvent<VoidTest>([](int x){
         std::cout << x + 20 << std::endl;
     });
 
-    bus.AddRequest<CopyTest2>([&](const int& tracer){
+    std::ignore = bus.AddRequest<CopyTest2>([&](const int& tracer){
         return CopyTracer{};
     });
+
+    std::ignore = bus.AddRequest<RemoveTest>([&](int x, int y){
+        std::cout << x << " " << y <<  std::endl;
+    });
+
+    auto x = [](int x, int y){
+        std::cout << x << std::endl;
+    };
+    std::ignore = bus.ListenForEvent<RemoveTest>(x);
+
+    auto y = [](int x, int y){
+        std::cout << y << std::endl;
+    };
+    std::ignore = bus.ListenForEvent<RemoveTest>(y);
 
 
     auto _ = bus.SendRequest<AddConfig>(std::pair<std::string, std::string>{"Test", "Hello World!"});
@@ -73,4 +108,13 @@ int main(){
         std::cout << r.value() << std::endl;
     
     auto t = bus.SendRequest<VoidTest>(10);
+    t = bus.SendRequest<RemoveTest>(50, 70);
+
+    t = bus.RemoveEventListener<RemoveTest>(x);
+    t = bus.SendRequest<RemoveTest>(50, 70);
+
+    t = bus.RemoveRequest<RemoveTest>();
+    t = bus.SendRequest<RemoveTest>(50, 70);
+    if(!t.has_value())
+        std::cout << t.error() << std::endl;
 }
