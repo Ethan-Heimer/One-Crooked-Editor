@@ -1,7 +1,6 @@
 #pragma once
 
 #include "isystem.hpp"
-#include "systemstartoptions.hpp"
 #include "systemterminatereasons.hpp"
 
 #include <memory>
@@ -14,7 +13,7 @@ namespace CrookedEditor::Systems{
 
             ~TextEditor();
 
-            API::SystemStartOptions Start();
+            void Start();
             bool Update();
             void Stop(API::SystemTerminateReasons reason);
 

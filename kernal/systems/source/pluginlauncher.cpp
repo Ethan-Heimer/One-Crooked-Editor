@@ -9,23 +9,29 @@
 
 #include <filesystem>
 #include <dlfcn.h>
+#include <vector>
 
 using namespace CrookedEditor::Systems;
 
 struct PluginLauncher::Impl{
     Events::RequestBus& requestBus;
+    std::vector<void*> plugins;
+
     Impl(Events::RequestBus& requestBus) : requestBus(requestBus){};
 
-    API::SystemStartOptions Start(){
+    void Start(){
         LaunchPlugins("plugins");
-        return API::SystemStartOptions{.SeperateThread = true, .SkipUpdateLoop = true};
     }
 
     bool Update(){
         return true;
     }
     
-    void Stop(API::SystemTerminateReasons reason){}
+    void Stop(API::SystemTerminateReasons reason){
+        for(auto& plugin : plugins){
+            dlclose(plugin);
+        }
+    }
 
     void LaunchPlugins(std::string_view path){
         for(const auto& file : std::filesystem::directory_iterator(path)){    
@@ -52,12 +58,12 @@ struct PluginLauncher::Impl{
 
                 void(*func)(Events::RequestBus&) = reinterpret_cast<void(*)(Events::RequestBus&)>(entry);
                 func(requestBus);
+                
+                plugins.push_back(plugin);
 
                 _ = requestBus.SendRequest<API::RuntimeLog>(
                         std::format("{} Loaded!", 
                         file.path().string()));
-
-                dlclose(plugin);
             }
         }
     };
@@ -69,11 +75,12 @@ PluginLauncher::PluginLauncher(API::SystemID SID, Events::RequestBus* requestBus
 
 PluginLauncher::~PluginLauncher() = default;
 
-CrookedEditor::API::SystemStartOptions PluginLauncher::Start(){
+void PluginLauncher::Start(){
     if(!pImpl)
-        return API::SystemStartOptions{.SeperateThread = false, .SkipUpdateLoop = true};
+        return;
 
-    return pImpl->Start();
+    pImpl->Start();
+    Sleep();
 }
 
 bool PluginLauncher::Update(){

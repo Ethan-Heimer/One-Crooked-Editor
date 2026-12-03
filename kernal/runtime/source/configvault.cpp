@@ -54,9 +54,7 @@ struct ConfigVault::Impl{
         if(!vault.contains(key.data()))
             return std::nullopt;
 
-        std::ofstream t{"tit"};
         auto& val = vault[key.data()];
-        t << std::get<std::string>(val);
         return val;
     }
 

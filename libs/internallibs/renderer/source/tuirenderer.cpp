@@ -10,7 +10,7 @@ using namespace Rendering;
 struct TUIRenderer::Impl{ 
     public:
         void Start(TerminalInterface& terminalInterface){
-            terminalInterface.EnterAlternateScreen();
+            //terminalInterface.EnterAlternateScreen();
             terminalInterface.ClearScreen();
 
             terminalInterface.GetTerminalSize(row, col);
@@ -31,7 +31,7 @@ struct TUIRenderer::Impl{
 
         void Stop(TerminalInterface& terminalInterface){
             started = false;
-            terminalInterface.ExitAlternateScreen();
+            //terminalInterface.ExitAlternateScreen();
         }
 
         void DoCommand(Commands::IRenderCommand& command){

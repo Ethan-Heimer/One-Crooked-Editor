@@ -14,7 +14,7 @@ namespace CrookedEditor::API{
 
             virtual ~ISystem(){}
 
-            virtual SystemStartOptions Start() = 0;
+            virtual void Start() = 0;
             virtual bool Update() = 0;
             virtual void Stop(SystemTerminateReasons reason) = 0;
 
@@ -29,8 +29,22 @@ namespace CrookedEditor::API{
                 return SID;
             }
 
+            bool IsAsleep(){
+                return isAsleep;
+            }
+
+            void Sleep(){
+                isAsleep = true;
+            }
+
+            void Wake(){
+                isAsleep = false;
+            }
+
         protected:
             SystemID SID;
             Events::RequestBus* requestBus;
+
+            bool isAsleep = false;
     };
 }

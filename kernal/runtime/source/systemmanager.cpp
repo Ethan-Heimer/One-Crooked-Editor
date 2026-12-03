@@ -11,8 +11,11 @@
 #include <ranges>
 
 #include "requestbus.hpp"
+#include "resultbatch.hpp"
 #include "runtimeevents.hpp"
 #include "runtimeresourcemanager.hpp"
+#include "systemmanagerevents.hpp"
+#include "systemstartoptions.hpp"
 #include "systemterminatereasons.hpp"
 #include "systemtypes.hpp"
 
@@ -26,7 +29,6 @@ using namespace Events;
 struct SystemManager::Impl{
     struct SystemExecInfo{
         std::shared_ptr<API::ISystem> system;
-        API::SystemStartOptions opts;
         API::ThreadHandle threadHandle = API::EmptyHandle;
     };
 
@@ -41,17 +43,34 @@ struct SystemManager::Impl{
     std::vector<API::SystemID> removeQueue;
 
     Impl(RuntimeResourceManager& resourceManager, RequestBus& requestBus) 
-        : resourceManager(resourceManager), requestBus(requestBus){}
+        : resourceManager(resourceManager), requestBus(requestBus){
+        ResultBatch batch;
+        batch = requestBus.AddRequest<API::SystemManagerStartSystem>(
+                [&](const API::ISystem& system, API::SystemStartOptions opts){
+            return StartSystem(system, opts);
+        });
+
+        batch = requestBus.AddRequest<API::SystemManagerStopSystem>([&](const API::SystemID& id){
+            return StopSystem(id, API::SystemTerminateReasons::Requested);
+        });
+
+        batch = requestBus.AddRequest<API::SystemManagerSleepSystem>([&](const API::SystemID& id){
+            return SleepSystem(id);
+        });
+
+        batch = requestBus.AddRequest<API::SystemManagerWakeSystem>([&](const API::SystemID& id){
+            return WakeSystem(id);
+        });
+
+        batch.Log<API::RuntimeLog>(requestBus);
+    }
 
     void ExecuteSystemQueue(){
         ForEverySystem([&](API::SystemID SID, const SystemExecInfo& info){
-            if(info.opts.SkipUpdateLoop)
-                return;
-
             if(info.threadHandle != API::EmptyHandle)
                 return;
 
-            if(!info.system->IsExecutable())
+            if(!info.system->IsExecutable() || info.system->IsAsleep())
                 return;
 
             bool result = ExecuteUpdate(info.system);
@@ -64,7 +83,7 @@ struct SystemManager::Impl{
         }
     }
 
-    API::SystemID StartSystem(const API::ISystem& system){
+    API::SystemID StartSystem(const API::ISystem& system, API::SystemStartOptions opts){
         API::SystemID SID = nextSID;
         std::shared_ptr<API::ISystem> newSystem = system.Instanciate(nextSID, &requestBus);
 
@@ -72,26 +91,27 @@ struct SystemManager::Impl{
             return API::NoSID;
 
         API::ThreadHandle threadHandle = API::EmptyHandle;
-        API::SystemStartOptions opts = newSystem->Start();
+        newSystem->Start();
 
-        if(opts.SeperateThread && !opts.SkipUpdateLoop)
+        if(opts == API::SystemStartOptions::Threaded)
             threadHandle = CreateSystemThread(SID, newSystem);
 
-        AddToSystems(SID, newSystem, opts, threadHandle);
+        AddToSystems(SID, newSystem, threadHandle);
 
         nextSID++;
         return SID;
     };
 
-    void StopSystem(API::SystemID SID, API::SystemTerminateReasons reason){ 
+    bool StopSystem(API::SystemID SID, API::SystemTerminateReasons reason){ 
         if(!DoesSystemExist(SID))
-            return;
+            return false;
 
         SystemExecInfo& info = systems[SID];
         if(info.threadHandle != API::EmptyHandle)
             resourceManager.KillThread(info.threadHandle);
 
         RemoveFromSystems(SID, reason);
+        return true;
     } 
 
     void StopAll(){
@@ -106,22 +126,52 @@ struct SystemManager::Impl{
         systems = {};
     }
 
+    bool SleepSystem(API::SystemID id){
+        if(!systems.contains(id))
+            return false;
+        
+        auto& info = systems.at(id);
+        if(info.system->IsAsleep())
+            return false;
+
+        info.system->Sleep();
+        return true;
+
+    }
+
+    bool WakeSystem(API::SystemID id){
+        if(!systems.contains(id))
+            return false;
+        
+        auto& info = systems.at(id);
+        if(!info.system->IsAsleep())
+            return false;
+
+        info.system->Wake();
+        return true;
+
+    }
+
     void RemoveFromSystems(API::SystemID SID, API::SystemTerminateReasons reason){
         if(!DoesSystemExist(SID))
             return;
 
         std::lock_guard<std::mutex> lock{systemsLock};
-        systems[SID].system->Stop(reason);
-        systems.erase(SID);
+
+        if(systems[SID].system){
+            requestBus.SendRequest<API::RuntimeLog>(std::format("Stopping: {}", SID));
+            systems[SID].system->Stop(reason);
+            systems.erase(SID);
+        }
     }
 
     void AddToSystems(API::SystemID SID, std::shared_ptr<API::ISystem>& system, 
-            API::SystemStartOptions opts, API::ThreadHandle threadHandle){
+            API::ThreadHandle threadHandle){
         if(DoesSystemExist(SID) && SID != API::NoSID)
             return;
 
         std::lock_guard<std::mutex> lock{systemsLock};
-        systems.emplace(SID, SystemExecInfo{system, opts, threadHandle});
+        systems.emplace(SID, SystemExecInfo{system, threadHandle});
     }
 
     bool DoesSystemExist(API::SystemID SID){
@@ -142,12 +192,12 @@ struct SystemManager::Impl{
     API::ThreadHandle CreateSystemThread(API::SystemID SID, std::shared_ptr<API::ISystem>& system){
         return resourceManager.SpawnThread([this, SID, system](const std::atomic<bool>& quit){
             while(!quit){
-                bool result = ExecuteUpdate(system);
-
-                if(result){
-                    RemoveFromSystems(SID, API::SystemTerminateReasons::ExecutionEnded);
+                if(bool canRun = system->IsExecutable() && !system->IsAsleep(); canRun){
+                    bool result = ExecuteUpdate(system);
+                    if(result)
+                        RemoveFromSystems(SID, API::SystemTerminateReasons::ExecutionEnded);
+                    
                 }
-
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
 
@@ -175,12 +225,21 @@ SystemManager::SystemManager(RuntimeResourceManager& resourceManager, RequestBus
 
 SystemManager::~SystemManager() = default;
 
-CrookedEditor::API::SystemID SystemManager::StartSystemP(const API::ISystem& system){
-    return pImpl->StartSystem(system);
+CrookedEditor::API::SystemID SystemManager::StartSystemP(const API::ISystem& system,
+        CrookedEditor::API::SystemStartOptions opts){
+    return pImpl->StartSystem(system, opts);
 }
 
-void SystemManager::StopSystem(API::SystemID SID){
-    pImpl->StopSystem(SID, API::SystemTerminateReasons::Requested);
+bool SystemManager::StopSystem(API::SystemID SID){
+    return pImpl->StopSystem(SID, API::SystemTerminateReasons::Requested);
+}
+
+bool SystemManager::SleepSystem(API::SystemID id){
+    return pImpl->SleepSystem(id);
+}
+
+bool SystemManager::WakeSystem(API::SystemID id){
+    return pImpl->WakeSystem(id);
 }
     
 void SystemManager::ExecuteSystemQueue(){

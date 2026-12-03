@@ -10,7 +10,7 @@ namespace  CrookedEditor::Systems{
 
             ~PluginLauncher();
 
-            API::SystemStartOptions Start();
+            void Start();
             bool Update();
             void Stop(API::SystemTerminateReasons reason);
 

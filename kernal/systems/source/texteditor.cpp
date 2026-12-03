@@ -17,7 +17,6 @@
 #include "editorvisualstate.hpp"
 #include "isystem.hpp"
 
-#include "systemstartoptions.hpp"
 #include "systemterminatereasons.hpp"
 
 #include "inputconstants.hpp"
@@ -56,7 +55,7 @@ struct TextEditor::Impl{
     Impl(API::SystemID& SID, Events::RequestBus* requestBus)
         : requestBus(requestBus){}
 
-    API::SystemStartOptions Start(){
+    void Start(){
         auto request = requestBus->SendRequest<API::ConfigGetValue>(API::FileArgName);
         if(request.has_value()){
             fileName = std::get<std::string>(request.value()); 
@@ -69,8 +68,6 @@ struct TextEditor::Impl{
 
         batch = requestBus->ListenForEvent<API::InputCaptured>(inputListener);
         batch.Log<API::RuntimeLog>(*requestBus);
-
-        return API::SystemStartOptions{.SeperateThread = true};
     }
 
     bool Update(){
@@ -112,11 +109,11 @@ TextEditor::TextEditor(API::SystemID SID, Events::RequestBus* requestBus)
 
 TextEditor::~TextEditor() = default;
 
-CrookedEditor::API::SystemStartOptions TextEditor::Start(){
+void TextEditor::Start(){
     if(!pImpl)
-        return API::SystemStartOptions{.SeperateThread = false, .SkipUpdateLoop = true};
+        return;
 
-    return pImpl->Start();
+    pImpl->Start();
 }
 
 bool TextEditor::Update(){

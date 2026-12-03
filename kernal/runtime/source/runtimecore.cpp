@@ -1,17 +1,24 @@
 #include "runtimecore.hpp"
+#include "configconstants.hpp"
+#include "configtypes.hpp"
 #include "pluginlauncher.hpp"
 #include "runtimeevents.hpp"
 #include "inputhandler.hpp"
+#include "systemmanagerevents.hpp"
+#include "systemstartoptions.hpp"
+#include "systemtypes.hpp"
 #include "terminalrenderer.hpp"
 #include "texteditor.hpp"
 
 #include <algorithm>
 #include <fstream>
+#include <string_view>
 
 using namespace CrookedEditor;
 using namespace Events;
 
-inline void ParseArgs(int argc, char** argv, Runtime::ConfigVault& vault);
+static void ParseArgs(int argc, char** argv, Runtime::ConfigVault& vault);
+static void AddSystemID(API::SystemID id, std::string_view name, Runtime::ConfigVault& vault);
 
 RuntimeCore::RuntimeCore(int argc, char** argv){
     bool quit = false;
@@ -27,15 +34,23 @@ RuntimeCore::RuntimeCore(int argc, char** argv){
         log << message << std::endl;
     });
 
-    SystemManager.StartSystem<Systems::InputHandler>();
-    SystemManager.StartSystem<Systems::TerminalRenderer>();
-    SystemManager.StartSystem<Systems::TextEditor>();
-    SystemManager.StartSystem<Systems::PluginLauncher>();
+    API::SystemID id;
+    id = SystemManager.StartSystem<Systems::InputHandler>(API::SystemStartOptions::Threaded);
+    AddSystemID(id, API::InputHandlerID, ConfigVault);
+
+    id = SystemManager.StartSystem<Systems::TerminalRenderer>(API::SystemStartOptions::Threaded);
+    AddSystemID(id, API::TerminalRendererID, ConfigVault);
+    
+    id = SystemManager.StartSystem<Systems::TextEditor>(API::SystemStartOptions::Threaded);
+    AddSystemID(id, API::TextEditorID, ConfigVault);
+
+    id = SystemManager.StartSystem<Systems::PluginLauncher>(API::SystemStartOptions::Threaded);
+    AddSystemID(id, API::PluginLauncherID, ConfigVault);
 
     while(!quit){
         ResourceManager.CleanUp();
         SystemManager.ExecuteSystemQueue();
-
+       
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
@@ -47,7 +62,7 @@ RuntimeCore::RuntimeCore(int argc, char** argv){
     std::ignore = RequestBus.RemoveRequest<API::RuntimeQuit>();
 }
 
-inline void ParseArgs(int argc, char** argv, Runtime::ConfigVault& vault){
+static void ParseArgs(int argc, char** argv, Runtime::ConfigVault& vault){
     for(int i = 0; i < argc; i++){
         std::stringstream stream{argv[i]};
 
@@ -72,4 +87,8 @@ inline void ParseArgs(int argc, char** argv, Runtime::ConfigVault& vault){
             vault.AddValue(key, value.c_str());
         }
     }
+}
+
+static void AddSystemID(API::SystemID id, std::string_view name, Runtime::ConfigVault& vault){
+   vault.AddValue(name.data(), id);
 }

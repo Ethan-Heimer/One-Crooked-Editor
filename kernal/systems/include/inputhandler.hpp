@@ -11,7 +11,7 @@ namespace CrookedEditor::Systems{
         public:
             using API::ISystem::ISystem;
 
-            API::SystemStartOptions Start();
+            void Start();
             bool Update();
             void Stop(API::SystemTerminateReasons reason);
 

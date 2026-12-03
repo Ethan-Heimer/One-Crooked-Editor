@@ -62,6 +62,7 @@ target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/runtime/i
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/runtime/include")
 
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/events")
+target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/enums")
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/types")
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/constants")
 target_include_directories(${NAME} PRIVATE "${CMAKE_SOURCE_DIR}/kernal/api/interfaces")

@@ -3,7 +3,6 @@
 
 #include "resultbatch.hpp"
 #include "runtimeevents.hpp"
-#include "systemstartoptions.hpp"
 #include "systemterminatereasons.hpp"
 
 #include <memory>
@@ -16,13 +15,11 @@
 using namespace CrookedEditor;
 using namespace CrookedEditor::Systems;
 
-API::SystemStartOptions InputHandler::Start(){ 
+void InputHandler::Start(){ 
     Events::ResultBatch batch;
     batch = requestBus->SendRequest<API::TermEnterRawMode>();
     batch = requestBus->AddRequest<API::InputCaptured>();
     batch.Log<API::RuntimeLog>(*requestBus);
-
-    return API::SystemStartOptions{.SeperateThread = true};
 }
 
 bool InputHandler::Update(){

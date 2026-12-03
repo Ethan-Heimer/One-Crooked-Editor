@@ -33,15 +33,13 @@ struct TerminalRenderer::Impl{
         terminalInterface = MakeTerminalInterface(*requestBus);
     }
 
-    API::SystemStartOptions Start(){
+    void Start(){
         batch = requestBus->AddRequest<API::PublishRenderCommand>([&](const IRenderCommand& command){
             commands.Produce(command.Clone());
         });
         batch.Log<API::RuntimeLog>(*requestBus);
 
         renderer.Start(terminalInterface);
-
-        return API::SystemStartOptions{.SeperateThread = true};
     }
 
     bool Update(){
@@ -79,11 +77,11 @@ TerminalRenderer::TerminalRenderer(API::SystemID SID, Events::RequestBus* reques
 
 TerminalRenderer::~TerminalRenderer(){};
 
-CrookedEditor::API::SystemStartOptions TerminalRenderer::Start(){
+void TerminalRenderer::Start(){
     if(!pImpl)
-        return API::SystemStartOptions{.SeperateThread = false, .SkipUpdateLoop = true};
+        return;
 
-    return pImpl->Start();
+    pImpl->Start();
 }
 
 bool TerminalRenderer::Update(){
