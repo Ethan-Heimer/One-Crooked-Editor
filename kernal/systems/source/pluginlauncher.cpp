@@ -1,7 +1,6 @@
 #include "pluginlauncher.hpp"
 #include "requestbus.hpp"
 #include "runtimeevents.hpp"
-#include "systemstartoptions.hpp"
 #include "systemtypes.hpp"
 #include <format>
 #include <memory>
@@ -14,16 +13,18 @@
 using namespace CrookedEditor::Systems;
 
 struct PluginLauncher::Impl{
-    Events::RequestBus& requestBus;
+    PluginLauncher& pluginLauncher;
     std::vector<void*> plugins;
 
-    Impl(Events::RequestBus& requestBus) : requestBus(requestBus){};
+    Impl(PluginLauncher& pluginLauncher) : pluginLauncher(pluginLauncher){};
 
     void Start(){
         LaunchPlugins("plugins");
+        pluginLauncher.Sleep();
     }
 
     bool Update(){
+        pluginLauncher.Sleep();
         return true;
     }
     
@@ -36,11 +37,11 @@ struct PluginLauncher::Impl{
     void LaunchPlugins(std::string_view path){
         for(const auto& file : std::filesystem::directory_iterator(path)){    
             if(bool isPlugin = file.path().extension() == ".so" || file.path().extension() == ".dylib"; isPlugin){
-                auto _ = requestBus.SendRequest<API::RuntimeLog>(std::format("Attepting to load: {}", file.path().string()));
+                auto _ = pluginLauncher.SendRequest<API::RuntimeLog>(std::format("Attepting to load: {}", file.path().string()));
 
                 void* plugin = dlopen(file.path().string().c_str(), RTLD_LAZY);
                 if(!plugin){
-                    _ = requestBus.SendRequest<API::RuntimeLog>(
+                    _ = pluginLauncher.SendRequest<API::RuntimeLog>(
                             std::format("Failed to open {}!", 
                             file.path().string()));
                     continue;
@@ -48,7 +49,7 @@ struct PluginLauncher::Impl{
 
                 void* entry = dlsym(plugin, "start");
                 if(!entry){
-                    _ = requestBus.SendRequest<API::RuntimeLog>(
+                    _ = pluginLauncher.SendRequest<API::RuntimeLog>(
                             std::format("Entry for {} not found! (missing 'extern C'?)", 
                             file.path().string()));
                     continue;
@@ -57,11 +58,11 @@ struct PluginLauncher::Impl{
                 dlerror();
 
                 void(*func)(Events::RequestBus&) = reinterpret_cast<void(*)(Events::RequestBus&)>(entry);
-                func(requestBus);
+                func(*pluginLauncher.requestBus);
                 
                 plugins.push_back(plugin);
 
-                _ = requestBus.SendRequest<API::RuntimeLog>(
+                _ = pluginLauncher.SendRequest<API::RuntimeLog>(
                         std::format("{} Loaded!", 
                         file.path().string()));
             }
@@ -71,7 +72,7 @@ struct PluginLauncher::Impl{
 
 PluginLauncher::PluginLauncher() : API::ISystem(){};
 PluginLauncher::PluginLauncher(API::SystemID SID, Events::RequestBus* requestBus)
-    : API::ISystem(SID, requestBus), pImpl(std::make_unique<Impl>(*requestBus)){}
+    : API::ISystem(SID, requestBus), pImpl(std::make_unique<Impl>(*this)){}
 
 PluginLauncher::~PluginLauncher() = default;
 
@@ -80,12 +81,11 @@ void PluginLauncher::Start(){
         return;
 
     pImpl->Start();
-    Sleep();
 }
 
 bool PluginLauncher::Update(){
     if(!pImpl)
-        return true;
+        return false;
 
     return pImpl->Update();
 }

@@ -6,7 +6,6 @@
 #include "resultbatch.hpp"
 #include "runtimeevents.hpp"
 #include <expected>
-#include <fstream>
 #include <map>
 #include <memory>
 #include <mutex>

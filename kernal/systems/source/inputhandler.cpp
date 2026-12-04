@@ -1,8 +1,8 @@
 #include "inputhandler.hpp"
 #include "inputevents.hpp"
 
+#include "requestbus.hpp"
 #include "resultbatch.hpp"
-#include "runtimeevents.hpp"
 #include "systemterminatereasons.hpp"
 
 #include <memory>
@@ -17,27 +17,27 @@ using namespace CrookedEditor::Systems;
 
 void InputHandler::Start(){ 
     Events::ResultBatch batch;
-    batch = requestBus->SendRequest<API::TermEnterRawMode>();
-    batch = requestBus->AddRequest<API::InputCaptured>();
-    batch.Log<API::RuntimeLog>(*requestBus);
+    batch = SendRequest<API::TermEnterRawMode>();
+    batch = AddRequest<API::InputCaptured>();
+
+    LogBatch(batch);
 }
 
 bool InputHandler::Update(){
-
     int input;
     int bytesRead = read(STDIN_FILENO, &input, 1);
 
     if(bytesRead > 0)
-        std::ignore = requestBus->SendRequest<API::InputCaptured>(input);
+        std::ignore = SendRequest<API::InputCaptured>(input);
 
-    return false;
+    return true;
 }
 
 void InputHandler::Stop(API::SystemTerminateReasons reason){
     Events::ResultBatch batch;
     batch = requestBus->RemoveRequest<API::InputCaptured>();
-    batch = requestBus->SendRequest<API::TermExitRawMode>();
-    batch.Log<API::RuntimeLog>(*requestBus);
+    batch = SendRequest<API::TermExitRawMode>();
+    LogBatch(batch);
 }
 
 std::shared_ptr<API::ISystem> InputHandler::Instanciate(API::SystemID SID, 

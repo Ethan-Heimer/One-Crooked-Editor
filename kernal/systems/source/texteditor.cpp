@@ -38,8 +38,8 @@ using namespace CrookedEditor::Components;
 using namespace Rendering::Commands;
 
 struct TextEditor::Impl{
+    TextEditor& textEditor;
     TextEditorVisualState visualState{};
-    Events::RequestBus* requestBus;
 
     std::string fileName;
     std::unique_ptr<EditorContext> context;
@@ -52,11 +52,10 @@ struct TextEditor::Impl{
     };
 
     Events::ResultBatch batch;
-    Impl(API::SystemID& SID, Events::RequestBus* requestBus)
-        : requestBus(requestBus){}
+    Impl(TextEditor& textEditor) : textEditor(textEditor){};
 
     void Start(){
-        auto request = requestBus->SendRequest<API::ConfigGetValue>(API::FileArgName);
+        auto request = textEditor.SendRequest<API::ConfigGetValue>(API::FileArgName);
         if(request.has_value()){
             fileName = std::get<std::string>(request.value()); 
         } else {
@@ -66,8 +65,8 @@ struct TextEditor::Impl{
         context = std::make_unique<EditorContext>(BufferFileInterpreter{}, 
             DefaultStates<NormalState, InsertState>{}, fileName);
 
-        batch = requestBus->ListenForEvent<API::InputCaptured>(inputListener);
-        batch.Log<API::RuntimeLog>(*requestBus);
+        batch = textEditor.ListenForEvent<API::InputCaptured>(inputListener);
+        textEditor.LogBatch(batch);
     }
 
     bool Update(){
@@ -81,30 +80,30 @@ struct TextEditor::Impl{
         inputStream.str("");
 
         if(context->quit){
-            batch = requestBus->SendRequest<API::RuntimeQuit>();
+            batch = textEditor.SendRequest<API::RuntimeQuit>();
         }
 
-        auto response = requestBus->SendRequest<API::TermGetSize>();
+        auto response = textEditor.SendRequest<API::TermGetSize>();
         std::pair<int, int> size;
         if(response.has_value())
             size = response.value();
  
         Renderer::RenderEditorCommand renderEditorCommand{*context->buffer, visualState, size.first, size.second};
-        batch = requestBus->SendRequest<API::PublishRenderCommand>(std::move(renderEditorCommand));
-        batch.Log<API::RuntimeLog>(*requestBus);
+        batch = textEditor.SendRequest<API::PublishRenderCommand>(std::move(renderEditorCommand));
+        textEditor.LogBatch(batch);
 
-        return false;
+        return true;
     }
 
     void Stop(API::SystemTerminateReasons reasons){
-        batch = requestBus->RemoveEventListener<API::InputCaptured>(inputListener);
-        batch.Log<API::RuntimeLog>(*requestBus);
+        batch = textEditor.RemoveEventListener<API::InputCaptured>(inputListener);
+        textEditor.LogBatch(batch);
     }
 };
 
 TextEditor::TextEditor() : API::ISystem(){};
 TextEditor::TextEditor(API::SystemID SID, Events::RequestBus* requestBus) 
-    : ISystem(SID, requestBus), pImpl(std::make_unique<Impl>(SID, requestBus)){
+    : ISystem(SID, requestBus), pImpl(std::make_unique<Impl>(*this)){
 }
 
 TextEditor::~TextEditor() = default;
@@ -118,7 +117,7 @@ void TextEditor::Start(){
 
 bool TextEditor::Update(){
     if(!pImpl)
-        return true;
+        return false;
 
     return pImpl->Update();
 }

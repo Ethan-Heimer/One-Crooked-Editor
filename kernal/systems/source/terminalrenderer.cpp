@@ -19,25 +19,23 @@ using namespace Queues;
 using namespace Rendering;
 
 struct TerminalRenderer::Impl{
-    API::SystemID SID;
-    Events::RequestBus* requestBus;
-
+    TerminalRenderer& terminalRenderer;
     TerminalInterface terminalInterface;
     Rendering::TUIRenderer renderer;
 
     PingPongRingBuffer<std::unique_ptr<IRenderCommand>, 65536>  commands;
 
     Events::ResultBatch batch;
-    Impl(API::SystemID SID, Events::RequestBus* requestBus)
-    : requestBus(requestBus){
-        terminalInterface = MakeTerminalInterface(*requestBus);
+    Impl(TerminalRenderer& terminalRenderer)
+    : terminalRenderer(terminalRenderer){
+        terminalInterface = MakeTerminalInterface(*terminalRenderer.requestBus);
     }
 
     void Start(){
-        batch = requestBus->AddRequest<API::PublishRenderCommand>([&](const IRenderCommand& command){
+        batch = terminalRenderer.AddRequest<API::PublishRenderCommand>([&](const IRenderCommand& command){
             commands.Produce(command.Clone());
         });
-        batch.Log<API::RuntimeLog>(*requestBus);
+        terminalRenderer.LogBatch(batch);
 
         renderer.Start(terminalInterface);
     }
@@ -59,21 +57,21 @@ struct TerminalRenderer::Impl{
         if(doDisplay)
             renderer.Display(terminalInterface);
                 
-        return false;
+        return true;
     };
 
     void Stop(API::SystemTerminateReasons reasons){
         renderer.Stop(terminalInterface);
 
-        batch = requestBus->RemoveRequest<API::PublishRenderCommand>();
-        batch.Log<API::RuntimeLog>(*requestBus);
+        batch = terminalRenderer.RemoveRequest<API::PublishRenderCommand>();
+        terminalRenderer.LogBatch(batch);
     }
 };
 
 TerminalRenderer::TerminalRenderer() : API::ISystem(){};
 TerminalRenderer::TerminalRenderer(API::SystemID SID, Events::RequestBus* requestBus)
     : ISystem(SID, requestBus),
-    pImpl(std::make_unique<Impl>(SID, requestBus)) {}
+    pImpl(std::make_unique<Impl>(*this)) {}
 
 TerminalRenderer::~TerminalRenderer(){};
 
@@ -86,7 +84,7 @@ void TerminalRenderer::Start(){
 
 bool TerminalRenderer::Update(){
     if(!pImpl)
-        return true;
+        return false;
 
     return pImpl->Update();
 }

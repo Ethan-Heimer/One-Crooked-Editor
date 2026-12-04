@@ -1,9 +1,11 @@
 #pragma once
 
 #include "irequestchannel.hpp"
+#include "requests.hpp"
 
 #include <any>
 #include <atomic>
+#include <concepts>
 #include <expected>
 #include <format>
 #include <map>
@@ -40,6 +42,24 @@ namespace Events{
     using IEvent = IRequest<void, Args...>;
     using INotif = IEvent<>;
 
+    template <typename T>
+    concept IsRequest = requires () {
+        typename T::request_params_type;
+        typename T::request_successful_type;
+        typename T::request_channel_type;
+
+        typename T::request_return_type;
+        typename T::request_callback_type; 
+    };
+
+    template <typename T>
+    concept IsEvent = IsRequest<T> && 
+                      std::is_same_v<typename T::request_successful_type, void>;
+
+    template <typename T>
+    concept IsNotification = IsEvent<T> &&
+                            std::is_same_v<typename T::request_params_type, std::tuple<>>;
+
     template<typename Tuple>
     struct RequestSender;
     
@@ -70,8 +90,10 @@ namespace Events{
     class RequestBus{
         public: 
             template<typename T>
+            requires IsRequest<T>
             [[nodiscard("Result should be observed")]]
-            std::expected<void, std::string> AddRequest(const typename T::request_callback_type& callback){
+            std::expected<void, std::string> AddRequest
+                (const typename T::request_callback_type& callback){
                 LockKeeper lock{doWait, mtx};
 
                 if(channels.contains(typeid(T)))
@@ -82,7 +104,7 @@ namespace Events{
             }
 
             template<typename T>
-            requires std::is_same_v<typename T::request_successful_type, void>
+            requires IsEvent<T>
             [[nodiscard("Result should be observed")]]
             std::expected<void, std::string> AddRequest(){
                 LockKeeper lock{doWait, mtx};
@@ -95,6 +117,7 @@ namespace Events{
             }
     
             template<typename T>
+            requires IsRequest<T>
             [[nodiscard("Result should be observed")]]
             std::expected<void, std::string> RemoveRequest(){
                 LockKeeper lock{doWait, mtx};
@@ -107,9 +130,11 @@ namespace Events{
             };
 
             template <typename T>
-            requires std::is_same_v<typename T::request_successful_type, void>
+            requires IsEvent<T>
             [[nodiscard("Result should be observed")]]
-            std::expected<void, std::string> RemoveEventListener(const typename T::request_callback_type& callback){
+            std::expected<void, std::string> RemoveEventListener
+                (const typename T::request_callback_type& callback){
+
                 LockKeeper lock{doWait, mtx};
 
                 if(!channels.contains(typeid(T)))
@@ -121,9 +146,11 @@ namespace Events{
             }
 
             template <typename T>
-            requires std::is_same_v<typename T::request_successful_type, void>
+            requires IsEvent<T>
             [[nodiscard("Result should be observed")]]
-            std::expected<void, std::string> ListenForEvent(const typename T::request_callback_type& callback){
+            std::expected<void, std::string> ListenForEvent
+                (const typename T::request_callback_type& callback){
+
                 WaitUntilSafe();
 
                 if(!channels.contains(typeid(T)))
@@ -136,6 +163,7 @@ namespace Events{
             }
      
             template<typename Request, typename... Args>
+            requires IsRequest<Request>
             [[nodiscard("Result should be observed")]]
             auto SendRequest(Args&&... params) -> typename Request::request_return_type{
                 WaitUntilSafe();
@@ -157,6 +185,7 @@ namespace Events{
             std::atomic<bool> doWait;
 
             template <typename T>
+            requires IsRequest<T>
             void AddChannelFor(const typename T::request_callback_type& callback){
                 auto channel = std::make_shared<typename T::request_channel_type>();
 
@@ -165,13 +194,14 @@ namespace Events{
             }
 
             template <typename T>
-            requires std::is_same_v<typename T::request_successful_type, void>
+            requires IsEvent<T>
             void AddChannelFor(){
                 auto channel = std::make_shared<typename T::request_channel_type>();
                 channels.insert({typeid(T), channel});
             }
 
             template <typename T>
+            requires IsRequest<T>
             auto GetChannelFor() -> typename T::request_channel_type&{
                 auto channel_ptr = std::any_cast<std::shared_ptr
                     <typename T::request_channel_type>>(channels[typeid(T)]);
@@ -180,6 +210,7 @@ namespace Events{
             }
 
             template <typename T>
+            requires IsRequest<T>
             constexpr std::string Error(const std::string& message){
                 return std::format("Request Bus Error: {} {}", typeid(T).name(), message);
             }

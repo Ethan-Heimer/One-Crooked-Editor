@@ -11,6 +11,7 @@ namespace Events{
     template<typename Friend, typename Ret, typename... Args>
     class Request{
         public:
+            using request_arg_tuple_type = std::tuple<Args...>;
             using request_return_type = std::expected<Ret, std::string>;
             using request_callback_type = std::function<request_return_type(const Args&...)>;
             using request_success_type = Ret;
@@ -44,6 +45,7 @@ namespace Events{
     template<typename Friend, typename... Args>
     class Request<Friend, void, Args...>{
         public:
+            using request_arg_tuple_type = std::tuple<Args...>;
             using request_success_type = void;
             using request_return_type = std::expected<void, std::string>;
             using request_callback_type = std::function<void(const Args&...)>;

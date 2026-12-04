@@ -22,26 +22,26 @@ class SystemTest : public ISystem{
             counter++; 
 
             if(counter == 5000){
-                auto res = requestBus->SendRequest<ConfigGetValue>(TextEditorID);
+                auto res = SendRequest<ConfigGetValue>(TextEditorID);
                 if(!res.has_value())
-                    return false;
+                    return true;
 
                 SystemID editorId = 0;
                 editorId = std::get<size_t>(res.value());
 
-                auto _ = requestBus->SendRequest<SystemManagerSleepSystem>(editorId);
+                auto _ = SendRequest<SystemManagerSleepSystem>(editorId);
             } else if(counter == 10000){
-                auto res = requestBus->SendRequest<ConfigGetValue>(TextEditorID);
+                auto res = SendRequest<ConfigGetValue>(TextEditorID);
                 if(!res.has_value())
-                    return false;
+                    return true;
 
                 SystemID editorId = 0;
                 editorId = std::get<size_t>(res.value());
 
-                auto _ = requestBus->SendRequest<SystemManagerWakeSystem>(editorId);
+                auto _ = SendRequest<SystemManagerWakeSystem>(editorId);
             }
                 
-            return false;
+            return true;
         }
 
         void Stop(SystemTerminateReasons r) override{}

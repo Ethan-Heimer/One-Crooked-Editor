@@ -74,7 +74,7 @@ struct SystemManager::Impl{
                 return;
 
             bool result = ExecuteUpdate(info.system);
-            if(result)
+            if(!result)
                 removeQueue.push_back(SID);
         });
 
@@ -194,7 +194,7 @@ struct SystemManager::Impl{
             while(!quit){
                 if(bool canRun = system->IsExecutable() && !system->IsAsleep(); canRun){
                     bool result = ExecuteUpdate(system);
-                    if(result)
+                    if(!result)
                         RemoveFromSystems(SID, API::SystemTerminateReasons::ExecutionEnded);
                     
                 }
