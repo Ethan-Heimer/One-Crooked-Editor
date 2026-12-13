@@ -1,10 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cassert>
+#include <expected>
+#include <iterator>
+#include <queue>
+#include <utility>
 #include <vector>
 #include <memory>
-
-using namespace std;
 
 namespace Trees{
     constexpr int NDegree = 0;
@@ -13,99 +17,217 @@ namespace Trees{
     template<typename Node>
     concept Is_Node = requires(Node node){
         node.get();
+
         node->branches;
+        node->parent;
+        node->RightMostBranch();
+        node->RemoveNode(node);
+        node->ChildCount();
     };
 
     template<typename Node>
-    concept Is_N_Node = requires (Node node) {
+    concept Is_N_Node = Is_Node<Node> && requires (Node node) {
         Node::NTreeNode;
     };
 
     template<typename Node>
-    concept Is_Binary_Node = requires(Node node){
+    concept Is_Binary_Node = Is_Node<Node> && requires(Node node){
         Node::BinaryTreeNode;
         node->left;
         node->right;
     };
 
     template<typename Node>
-    concept Is_Nary_Node = requires(Node node){
+    concept Is_Nary_Node = Is_Node<Node> && requires(Node node){
         Node::NaryTreeNode;
     };
 
-    // It could be cool to use reflection here to add an alias field for each branch
     template<typename T, int Degree>
-    class TreeNode final : private enable_shared_from_this<TreeNode<T, Degree>>{
+    class TreeNode final : private std::enable_shared_from_this<TreeNode<T, Degree>>{
         public:
             struct NTreeNode{};
-            weak_ptr<TreeNode> parent{};
+            std::weak_ptr<TreeNode> parent{};
 
             T value{};
-            array<shared_ptr<TreeNode>, Degree> branches{nullptr};
+            std::array<std::shared_ptr<TreeNode>, Degree> branches{nullptr};
 
-            TreeNode(T&& value) : value(std::move(value)){};
-            TreeNode(T&& value, weak_ptr<TreeNode> parent) : value(std::move(value)), parent(parent){};
+            TreeNode(T&& value) : value(std::forward(value)){};
+            TreeNode(T&& value, std::weak_ptr<TreeNode> parent) : value(std::move(value)), parent(parent){};
 
-            template <int Index>
-            std::shared_ptr<TreeNode> SetBranch(T value){
-                std::shared_ptr<TreeNode> newNode = make_shared<TreeNode>(move(value), this->weak_from_this());
- 
-                branches[Index] = newNode;
-                return move(newNode);
-            }
+            std::shared_ptr<TreeNode> SetBranch(size_t index, T&& value){
+                assert(index < Degree);
 
-            std::shared_ptr<TreeNode> SetBranch(T value, int index){
-                std::shared_ptr<TreeNode> newNode = make_shared<TreeNode>(move(value), this->weak_from_this());
+                std::shared_ptr<TreeNode> newNode = make_shared<TreeNode>(std::forward(value), this->weak_from_this());
  
                 branches[index] = newNode;
-                return move(newNode);
+                return std::move(newNode);
+            }
+
+            std::shared_ptr<TreeNode> RightMostBranch(){
+                if(branches.size() == 0)
+                    return nullptr;
+                else{
+                    for(int i = branches.size() - 1; i > 0; i--){
+                        if(branches[i] != nullptr)
+                            continue;
+
+                        return branches[i];
+                    }
+                }
+            }
+
+            std::expected<size_t, char> RemoveNode(std::shared_ptr<TreeNode> node){
+                size_t index;
+                for(index = 0; index < branches.size(); index++){
+                    if(branches[index] != node)
+                        continue;
+
+                    branches[index] = nullptr;
+                    break;
+                }
+
+                if(index >= branches.size())
+                    return std::unexpected<char>(-1);
+
+                for(int i = index; i < branches.size() - 1; i++){
+                    std::swap(branches[i], branches[i+1]);
+                }
+
+                return index;
+            }
+
+            size_t ChildCount(){
+                size_t count = 0;
+                for(int i = 0; i < branches.size(); i++){
+                    if(branches[i] == nullptr)
+                        continue;
+
+                    count ++;
+                }
+
+                return count;
             }
     };
 
     template<typename T>
-    class TreeNode<T, Binary> final : private enable_shared_from_this<TreeNode<T, Binary>>{
+    class TreeNode<T, Binary> final : private std::enable_shared_from_this<TreeNode<T, Binary>>{
         public:
             struct BinaryTreeNode{};
             T value{};
 
-            weak_ptr<TreeNode> parent{};
-            array<shared_ptr<TreeNode>, Binary> branches{nullptr};
+            std::weak_ptr<TreeNode> parent{};
+            std::array<std::shared_ptr<TreeNode>, Binary> branches{nullptr};
 
-            shared_ptr<TreeNode>& left = branches[0];
-            shared_ptr<TreeNode>& right = branches[1];
+            std::shared_ptr<TreeNode>& left = branches[0];
+            std::shared_ptr<TreeNode>& right = branches[1];
 
             TreeNode(T&& value) : value(std::move(value)){};
-            TreeNode(T&& value, weak_ptr<TreeNode> parent) : value(std::move(value)), parent(parent){};
+            TreeNode(T&& value, std::weak_ptr<TreeNode> parent) : value(std::move(value)), parent(parent){};
 
-            shared_ptr<TreeNode> SetLeftBranch(T value){
-                shared_ptr<TreeNode> newNode = make_shared<TreeNode>(move(value), this->weak_from_this());
-                left = newNode; 
-                return move(newNode);
+            std::shared_ptr<TreeNode> SetBranch(size_t index, T&& value){
+                assert(index < Binary);
+                branches[index] = std::forward<T>(value);
+                return branches[index];
             }
 
-            shared_ptr<TreeNode> SetRightBranch(T value){
-                shared_ptr<TreeNode> newNode = make_shared<TreeNode>(move(value), this->weak_from_this());
-                right = newNode; 
-                return move(newNode);
+            std::shared_ptr<TreeNode> SetLeftBranch(T&& value){
+                return SetBranch(0, value);
+            }
+
+            std::shared_ptr<TreeNode> SetRightBranch(T&& value){
+                return SetBranch(1, value);
+            }
+
+            std::shared_ptr<TreeNode> RightMostBranch(){
+                if(right)
+                    return right;
+                if(left)
+                    return left;
+
+                return nullptr;
+            }
+
+            std::expected<size_t, char> RemoveNode(std::shared_ptr<TreeNode> node){
+                if(node == branches[0]){
+                    branches[0] = nullptr;
+                    return 0;
+                }
+
+                if(node == branches[1]){
+                    branches[1] = nullptr;
+                    return 1;
+                }
+
+                return std::unexpected<char>{-1};
+
+            }
+
+            size_t ChildCount(){
+                size_t count = 0;
+                for(int i = 0; i < branches.size(); i++){
+                    if(branches[i] == nullptr)
+                        continue;
+
+                    count ++;
+                }
+
+                return count;
             }
     };
 
     template<typename T>
-    class TreeNode<T, NDegree> final : private enable_shared_from_this<TreeNode<T, NDegree>>{
+    class TreeNode<T, NDegree> final : private std::enable_shared_from_this<TreeNode<T, NDegree>>{
         public:
             struct NaryTreeNode{};
             T value{};
 
-            weak_ptr<TreeNode> parent{};
-            vector<shared_ptr<TreeNode>> branches{};
+            std::weak_ptr<TreeNode> parent{};
+            std::vector<std::shared_ptr<TreeNode>> branches{};
 
             TreeNode(T&& value) : value(std::move(value)){};
-            TreeNode(T&& value, weak_ptr<TreeNode> parent) : value(std::move(value)), parent(parent){};
+            TreeNode(T&& value, std::weak_ptr<TreeNode> parent) : value(std::move(value)), parent(parent){};
 
-            shared_ptr<TreeNode> AddBranch(T value){
-                shared_ptr<TreeNode> newNode = make_shared<TreeNode>(move(value), this->weak_from_this());
+            std::shared_ptr<TreeNode> SetBranch(size_t index, T&& value){
+                if(index >= branches.size())
+                    branches.resize(index+1);
+
+                branches[index] = std::forward<T>(value);
+                return branches[index];
+            }
+
+            std::shared_ptr<TreeNode> AddBranch(T value){
+                std::shared_ptr<TreeNode> newNode = std::make_shared<TreeNode>(std::move(value), this->weak_from_this());
                 branches.push_back(newNode);
                 return move(newNode);
+            }
+
+            std::shared_ptr<TreeNode> RightMostBranch(){
+                if(branches.size() == 0)
+                    return nullptr;
+                else
+                    return *(branches.end()-1);
+            }
+
+            std::expected<size_t, char> RemoveNode(std::shared_ptr<TreeNode> node){
+                auto it = std::find(branches.begin(), branches.end(), node);
+                if(it == branches.end())
+                    return std::unexpected<char>{-1};
+
+                size_t index = std::distance(branches.begin(), it);
+                branches.erase(it);
+                return index;
+            }
+
+            size_t ChildCount(){
+                size_t count = 0;
+                for(int i = 0; i < branches.size(); i++){
+                    if(branches[i] == nullptr)
+                        continue;
+
+                    count ++;
+                }
+
+                return count;
             }
     };
      
@@ -113,12 +235,66 @@ namespace Trees{
     class Tree final{
         public:
             using Node = TreeNode<T, N>;
-            using NodePtr = shared_ptr<Node>;
+            using NodePtr = std::shared_ptr<Node>;
 
             NodePtr rootNode;
 
             explicit Tree(T&& defaultValue) noexcept{
-                rootNode = make_shared<Node>(std::move(defaultValue));
+                rootNode = make_shared<Node>(std::forward<T>(defaultValue));
+            }
+
+            Node DepthFirstSearch(const T& value){
+                return DepthFirstSearch(rootNode);
+            };
+
+            Node DepthFirstSearch(Node node, const T& value){
+                if(node == nullptr) return nullptr;
+                
+                if(node->value == value)
+                    return node;
+
+                for(auto nextNode : node->branches) {
+                    auto res = DepthFirstSearch(nextNode, value);
+                    if(res != nullptr)
+                        return res;
+                }
+
+                return nullptr;
+            }
+
+            Node BreadthFirstSearch(const T& value){
+                return BreadthFirstSearch(value);
+            }
+
+            Node BreadthFirstSearch(Node node, const T& value){
+                std::queue<Node> unvisitedNodes;
+
+                unvisitedNodes.push(node);
+                while(!unvisitedNodes.empty()){
+                    auto nextNode = unvisitedNodes.front();
+                    unvisitedNodes.pop();
+
+                    if(nextNode == nullptr)
+                        continue;
+
+                    if(nextNode->value == value)
+                        return nextNode;
+
+                    for(auto node : nextNode->branches){
+                        unvisitedNodes.push(node);
+                    }
+                }
+
+                return nullptr;
+            }
+
+            Node FindInNodeBranches(Node node, const T& value){
+                for(auto node : node->branches){
+                    if(node->value == value)
+                        return node;
+                }
+
+                return nullptr;
             }
     };
 

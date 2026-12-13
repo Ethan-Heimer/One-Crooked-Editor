@@ -52,5 +52,13 @@ namespace Trees::Algorithms{
 
         return nullptr;
     }
+
+    template<Is_Node Node>
+    void DeleteNode(Node& node){
+        std::weak_ptr<Node>& parent = node->parent;
+        std::shared_ptr<Node>& rightMost = node->RightMostBranch();
+    
+        //some way for parent to remove node
+    }
 }
 

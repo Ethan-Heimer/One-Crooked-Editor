@@ -3,7 +3,7 @@
 #include <functional>
 #include <string_view>
 
-#include "editormutations/editormutatormanager.h"
+#include "editormutatormanager.h"
 #include "ieditablecursorcommands.h"
 #include "editormutations/editorundohandler.h"
 #include "istate.h"

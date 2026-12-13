@@ -2,7 +2,6 @@
 
 #include <memory>
 #include <string>
-#include <utility>
 #include "editorfilehandler.h"
 #include "editorstatecontext.h"
 #include "editorundohandler.h"
@@ -22,7 +21,6 @@ namespace Editor{
 
             bool quit;
 
-            // harden with exceptions or other error handling
             EditorContext(){};
             EditorContext(FileHandling::FileHandler&& fileHandler, States::StateParameters stateParams, std::string fileName);
 

@@ -1,4 +1,5 @@
 #include "trees.h"
+#include <iostream>
 #include <memory>
 #include <string>
 #include <print>
@@ -52,4 +53,11 @@ int main(){
     if(res2 != nullptr){
         std::println("found: {}", res2->value);
     }
+
+    Tree<int, 2> ntree{10};
+    auto node = ntree.rootNode->SetLeftBranch(20);
+    node = ntree.rootNode->SetRightBranch(30);
+    std::cout << ntree.rootNode->ChildCount() << std::endl;
+    node = ntree.rootNode->RightMostBranch();
+    std::cout << node->value << std::endl;
 }
