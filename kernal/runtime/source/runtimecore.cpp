@@ -4,7 +4,6 @@
 #include "pluginlauncher.hpp"
 #include "runtimeevents.hpp"
 #include "inputhandler.hpp"
-#include "systemmanagerevents.hpp"
 #include "systemstartoptions.hpp"
 #include "systemtypes.hpp"
 #include "terminalrenderer.hpp"

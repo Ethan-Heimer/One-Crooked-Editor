@@ -3,7 +3,6 @@
 #include <array>
 #include <csignal>
 #include <cstdio>
-#include <functional>
 #include <string_view>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -54,7 +53,11 @@ namespace Process{
                                                               
                     execlp(process.data(), process.data(), arguments..., NULL);
                     fflush(stdout);
+#ifdef __APPLE__
                     exit(0);
+#else
+                    _exit(0);
+#endif
                 } else { 
                     close(parentToChildPipe[ReadEnd]);
                     close(childToParentPipe[WriteEnd]);

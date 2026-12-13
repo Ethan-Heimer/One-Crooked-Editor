@@ -1,8 +1,12 @@
 
 #include <unistd.h>
 
+
 #ifdef __APPLE__
     #include <mach/mach.h>
+#else
+    #include <fstream>
+    #include <ios>
 #endif
 
 namespace Diagnostics{
@@ -23,7 +27,7 @@ namespace Diagnostics{
        resident_set = 0.0;
     
        // 'file' stat seems to give the most reliable results
-       ifstream stat_stream("/proc/self/stat",ios_base::in);
+       ifstream stat_stream("/proc/self/stat", ios_base::in);
     
        // dummy vars for leading entries in stat that we don't care about
        string pid, comm, state, ppid, pgrp, session, tty_nr;

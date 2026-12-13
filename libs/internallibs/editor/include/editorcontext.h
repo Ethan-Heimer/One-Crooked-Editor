@@ -19,7 +19,7 @@ namespace Editor{
 
             std::shared_ptr<IEditable> buffer;
 
-            bool quit;
+            bool quit = false;
 
             EditorContext(){};
             EditorContext(FileHandling::FileHandler&& fileHandler, States::StateParameters stateParams, std::string fileName);

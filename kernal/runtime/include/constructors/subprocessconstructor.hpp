@@ -1,6 +1,8 @@
 #pragma once
 
 #include "subprocess.hpp"
+#include <memory>
+#include <tuple>
 
 namespace CrookedEditor::Runtime{
     struct SubprocessConstructor{
@@ -31,16 +33,6 @@ namespace CrookedEditor::Runtime{
                     return std::apply([&](auto&&... args){
                             return Process::Subprocess{process, std::forward<decltype(args)>(args)...}; 
                     }, args);
-                }
-            };
-
-            template<>
-            struct Model<> : Contract{
-                std::string_view process;
-                Model(std::string_view process) : process(std::move(process)){}
-
-                Process::Subprocess CreateSubprocess() const override{
-                    return Process::Subprocess{process};
                 }
             };
 

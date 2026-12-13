@@ -22,7 +22,6 @@
 #include "inputconstants.hpp"
 #include "terminalenviormentevents.hpp"
 
-#include <cstdlib>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -81,6 +80,7 @@ struct TextEditor::Impl{
 
         if(context->quit){
             batch = textEditor.SendRequest<API::RuntimeQuit>();
+            batch = textEditor.SendRequest<API::RuntimeLog>("Quit From Editor");
         }
 
         auto response = textEditor.SendRequest<API::TermGetSize>();
