@@ -7,22 +7,24 @@
 #include "editorundohandler.h"
 #include "ieditable.h"
 #include "editormutatormanager.h"
+#include "ieditorstate.h"
 
 namespace Editor{
     class EditorContext{
         public:
             FileHandling::FileHandler fileHandler;
 
-            std::unique_ptr<Mutators::UndoHandler> undoHandler;
-            std::unique_ptr<Mutators::MutatorManager> mutationManager;
-            std::unique_ptr<States::StateContext> stateContext;
+            std::shared_ptr<Mutators::UndoHandler> undoHandler;
+            std::shared_ptr<Mutators::MutatorManager> mutationManager;
+            std::shared_ptr<States::StateContext> stateContext;
 
             std::shared_ptr<IEditable> buffer;
 
             bool quit = false;
 
             EditorContext(){};
-            EditorContext(FileHandling::FileHandler&& fileHandler, States::StateParameters stateParams, std::string fileName);
+            EditorContext(FileHandling::FileHandler&& fileHandler, const States::IEditorState& startState, 
+                    std::string fileName);
 
             EditorContext(const EditorContext& other) = delete;
             EditorContext(EditorContext&& other);
@@ -30,8 +32,10 @@ namespace Editor{
             EditorContext& operator=(const EditorContext& other) = delete;
             EditorContext& operator=(EditorContext&& other);
 
-            void Update(std::string_view input);
+            void Update(const std::string& input);
             std::string CurrentModeName();
+
+            void SaveBuffer();
     };
 }
 

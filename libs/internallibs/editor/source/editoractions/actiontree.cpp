@@ -1,15 +1,12 @@
 #include "editoractiontree.h"
-#include "trees.h"
-#include "treealgorithms.h"
 
 #include <cassert>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 using namespace Editor::Actions;
-using namespace Trees;
-using namespace Trees::Algorithms;
 
 struct KeyStroke{
     char stroke{};
@@ -48,62 +45,78 @@ struct KeyStroke{
     }
 };
 
+struct Node{
+    KeyStroke data;
+    Node(KeyStroke&& data) : data(std::move(data)){};
+    
+    std::vector<std::shared_ptr<Node>> children;
+
+    std::shared_ptr<Node> FindStrokeInChildren(char stroke){
+        for(auto& child : children){
+            if(child->data.stroke == stroke)
+                return child;
+        }
+
+        return nullptr;
+    }
+
+    std::shared_ptr<Node> AddChild(KeyStroke&& stroke){
+        auto child = std::make_shared<Node>(std::move(stroke));
+        children.emplace_back(child);
+        return std::move(child);
+    };
+};
+
 struct ActionTree::Impl{
-    using StrokeTree = Tree<KeyStroke, NDegree>;
+    std::shared_ptr<Node> rootNode = std::make_shared<Node>(' ');
+    std::shared_ptr<Node> currentKeyStroke = rootNode;
 
-    KeyStroke rootValue{' '};
-    StrokeTree actionTree{std::move(rootValue)};
-
-    StrokeTree::NodePtr currentKeyStroke{actionTree.rootNode};
-
-    void AppendAction(string strokes, Action action){
-        AddAction(actionTree.rootNode, strokes, std::move(action));
+    void AppendAction(std::string strokes, Action action){
+        AddAction(rootNode, strokes, std::move(action));
     };
 
-    void AddAction(StrokeTree::NodePtr currentNode, string strokes, Action action){
+    void AddAction(std::shared_ptr<Node> currentNode, std::string strokes, Action action){
         if(strokes.empty()){
-            currentNode->value.action = std::move(action);
+            currentNode->data.action = std::move(action);
             return;
         }
         
         char stroke = strokes[0];
-        StrokeTree::NodePtr nextNode = nullptr;
-
-        if(!currentNode->branches.empty())
-            nextNode = FindInChildren(currentNode, stroke);
+        std::shared_ptr<Node> nextNode = nullptr;
+        if(!currentNode->children.empty())
+            nextNode = currentNode->FindStrokeInChildren(stroke);
 
         if(nextNode == nullptr){
-            KeyStroke node{stroke};
-            nextNode = currentNode->AddBranch(std::move(node));
+            nextNode = currentNode->AddChild(stroke);
         }
 
         AddAction(nextNode, strokes.substr(1, strokes.length()), std::move(action));
     }
 
     void InvokeNextAction(char key){
-        StrokeTree::NodePtr nextNode = FindInChildren(currentKeyStroke, key);
+        std::shared_ptr<Node> nextNode = currentKeyStroke->FindStrokeInChildren(key);
         if(nextNode == nullptr){
             ResetCurrentAction();
             return;
         }
 
-        nextNode->value.Invoke();
+        nextNode->data.Invoke();
         currentKeyStroke = nextNode;
 
-        if(currentKeyStroke->branches.empty()){
+        if(currentKeyStroke->children.empty()){
             ResetCurrentAction();
         };
     };
 
     void ResetCurrentAction(){ 
-        currentKeyStroke = actionTree.rootNode;   
+        currentKeyStroke = rootNode;   
     };
 };
 
 ActionTree::ActionTree() : pImpl(std::make_unique<ActionTree::Impl>()){};
 ActionTree::~ActionTree(){}
 
-ActionTree& ActionTree::AddAction(string strokes, Action action){
+ActionTree& ActionTree::AddAction(std::string strokes, Action action){
     pImpl->AppendAction(strokes, std::move(action));
     return *this;
 }

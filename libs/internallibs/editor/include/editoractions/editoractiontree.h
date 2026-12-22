@@ -4,19 +4,17 @@
 #include <string>
 #include <memory>
 
-using namespace std;
-
 namespace Editor::Actions{
     class ActionTree final{
         public:
             ActionTree();
             ~ActionTree();
 
-            ActionTree& AddAction(string strokes, Action action);
+            ActionTree& AddAction(std::string strokes, Action action);
             void TraverseToNextAction(char key);
 
         private:
             struct Impl;
-            unique_ptr<Impl> pImpl;
+            std::unique_ptr<Impl> pImpl;
     };
 }

@@ -3,7 +3,10 @@
 
 #include "configconstants.hpp"
 #include "configevents.hpp"
+#include "editorconstants.h"
+#include "editorevents.hpp"
 #include "rendererevents.hpp"
+#include "requestbus.hpp"
 #include "resultbatch.hpp"
 #include "runtimeevents.hpp"
 #include "inputevents.hpp"
@@ -12,7 +15,6 @@
 #include "ringbuffer.hpp"
 
 #include "editorcontext.h"
-#include "editorstateparameters.h"
 #include "editorstates.h"
 #include "editorvisualstate.hpp"
 #include "isystem.hpp"
@@ -61,8 +63,14 @@ struct TextEditor::Impl{
             fileName = "newfile.txt";
         }
 
-        context = std::make_unique<EditorContext>(BufferFileInterpreter{}, 
-            DefaultStates<NormalState, InsertState>{}, fileName);
+        batch = textEditor.AddRequest<API::EditorSaveBuffer>([this](){
+            if(context)
+                context->SaveBuffer();
+        });
+
+        context = std::make_unique<EditorContext>(BufferFileInterpreter{},
+                NormalState{*textEditor.requestBus}, fileName);
+        context->stateContext->AddState(InsertState{*textEditor.requestBus}, nullptr);
 
         batch = textEditor.ListenForEvent<API::InputCaptured>(inputListener);
         textEditor.LogBatch(batch);

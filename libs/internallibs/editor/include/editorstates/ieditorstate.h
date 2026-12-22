@@ -1,32 +1,40 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string_view>
 
 #include "editormutatormanager.h"
 #include "ieditablecursorcommands.h"
 #include "editormutations/editorundohandler.h"
-#include "istate.h"
+#include "istate.hpp"
 
 namespace Editor::States{
-    class IEditorState : public StateMachines::IState{
+    using BaseStateType = StateMachines::IState<const std::string&>;
+
+    class IEditorState : public BaseStateType{
         public:
+            IEditorState() : BaseStateType([](std::string_view){}){};
+
             IEditorState(std::function<void(std::string_view)> switchState,
-                    IEditableCursorCommands& cursor, 
-                    std::function<void()> saveBuffer, 
-                    Mutators::MutatorManager& mutationManager,
-                    Mutators::UndoHandler& undoHandler,
-                    std::string_view& input, bool* quitToken)
-                : StateMachines::IState(switchState), cursor(cursor), SaveBuffer(saveBuffer), 
-                mutationManager(mutationManager),undoHandler(undoHandler), input(input), quitToken(quitToken){}
+                    std::shared_ptr<IEditableCursorCommands> cursor, 
+                    std::shared_ptr<Mutators::MutatorManager> mutationManager,
+                    std::shared_ptr<Mutators::UndoHandler> undoHandler)
+                : BaseStateType(switchState), cursor(cursor), 
+                mutationManager(mutationManager), undoHandler(undoHandler){}
 
+            bool IsInitialized(){
+                return cursor && mutationManager && undoHandler;
+            }
+
+            virtual std::shared_ptr<IEditorState> InitalizeNew(
+                    std::function<void(std::string_view)> switchState,
+                    std::shared_ptr<IEditableCursorCommands> cursor, 
+                    std::shared_ptr<Mutators::MutatorManager> mutationManager,
+                    std::shared_ptr<Mutators::UndoHandler> undoHandler) const = 0;
         protected:
-            IEditableCursorCommands& cursor;
-            std::function<void()> SaveBuffer;
-            Mutators::MutatorManager& mutationManager;
-            Mutators::UndoHandler& undoHandler;
-
-            std::string_view& input;
-            bool* quitToken;
+            std::shared_ptr<IEditableCursorCommands> cursor;
+            std::shared_ptr<Mutators::MutatorManager> mutationManager;
+            std::shared_ptr<Mutators::UndoHandler> undoHandler;
     };
 }

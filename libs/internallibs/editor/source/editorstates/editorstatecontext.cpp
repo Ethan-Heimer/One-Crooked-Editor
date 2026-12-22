@@ -1,7 +1,7 @@
 #include "editorstatecontext.h"
-#include "editorstateparameters.h"
 #include "ieditable.h"
-#include "statemachine.h"
+#include "ieditorstate.h"
+#include "statemachine.hpp"
 
 #include <functional>
 #include <map>
@@ -9,24 +9,27 @@
 
 using namespace Editor::States;
 using namespace StateMachines;
-using namespace std;
 using namespace Editor;
 using namespace Mutators;
 
 struct StateContext::Impl{
     public:
-        Impl(StateParameters defaultStates, IEditable& buffer, function<void()> saveBuffer, 
-                MutatorManager& commandManager, UndoHandler& undoHandler, bool* quitToken) 
-            : buffer(buffer), saveBuffer(saveBuffer), commandManager(commandManager), 
-            undoHandler(undoHandler), quitToken(quitToken){
-                InitializeStates(defaultStates);
+        Impl(const IEditorState& startState, std::shared_ptr<IEditable> buffer, std::shared_ptr<MutatorManager> commandManager,
+                std::shared_ptr<UndoHandler> undoHandler) 
+            : buffer(buffer), commandManager(commandManager), 
+            undoHandler(undoHandler){
+                std::string stateName;
+                AddState(startState, &stateName);
+
+                std::shared_ptr<IEditorState> startingState = states[stateName];
+                stateMachine = StateMachine<IEditorState>{startingState};
             }; 
 
-        void AddState(StateTypeValue stateType, std::string* stateName){
+        void AddState(const IEditorState& stateType, std::string* stateName){
             std::shared_ptr<IEditorState> newState 
-                = stateType.Instanciate({buffer,
-                        [this](string_view stateName){this->ChangeState(stateName);}, 
-                        saveBuffer, commandManager, undoHandler, input, quitToken});
+                = stateType.InitalizeNew(
+                        [this](std::string_view stateName){this->ChangeState(stateName);}, 
+                        buffer, commandManager, undoHandler);
 
             std::string name = newState->StateName();
             states[newState->StateName()] = std::move(newState);
@@ -35,56 +38,35 @@ struct StateContext::Impl{
                 *stateName = name;
         }
 
-        void Update(std::string_view input){
-            this->input = input;
-            stateMachine->Update();
+        void Update(const std::string& input){
+            auto _ = stateMachine.Update(input);
         }
         
         void ChangeState(std::string_view state){
-            stateMachine->SwitchState(states[state.data()]);
-        }
-
-        void InitializeStates(StateParameters& defaultStates){
-            std::string defaultStateName{};
-            defaultStates.AddDefaultStates(defaultStateName, [this](StateTypeValue stateType, string* stateName){
-                this->AddState(std::move(stateType), stateName);
-            });
-
-            std::shared_ptr<IEditorState> startingState = states[defaultStateName];
-            stateMachine = std::make_unique<StateMachine<IEditorState>>(startingState);
+            auto _ = stateMachine.SwitchState(states[state.data()]);
         }
 
         std::string CurrentStateName(){
-            return stateMachine->CurrentState()->StateName();
-        }
-
-        //temp 
-        void ChangeSaveCallback(function<void()> saveBuffer){
-            this->saveBuffer = saveBuffer;
+            return stateMachine.CurrentState()->StateName();
         }
 
     private:
-        map<string, shared_ptr<IEditorState>> states;
-        unique_ptr<StateMachine<IEditorState>> stateMachine;
+        std::map<std::string, std::shared_ptr<IEditorState>> states;
+        StateMachine<IEditorState> stateMachine{};
 
-        IEditable& buffer;
-        function<void()> saveBuffer;
-        MutatorManager& commandManager;
-        UndoHandler& undoHandler;
-        std::string_view input{};
-        bool* quitToken;
+        std::shared_ptr<IEditable> buffer;
+        std::shared_ptr<MutatorManager> commandManager;
+        std::shared_ptr<UndoHandler> undoHandler;
 };
 
-StateContext::StateContext(StateParameters startingStates, IEditable& buffer, 
-        Mutators::MutatorManager& commandManager, std::function<void()> saveBuffer, 
-        Mutators::UndoHandler& undoHandler, bool* quitToken) 
-
-    : pImpl(std::make_unique<Impl>(std::move(startingStates), buffer, saveBuffer, commandManager, 
-                undoHandler, quitToken)){}
+StateContext::StateContext(const IEditorState& startState, std::shared_ptr<IEditable> buffer, 
+        std::shared_ptr<Mutators::MutatorManager> commandManager, 
+        std::shared_ptr<Mutators::UndoHandler> undoHandler) 
+    : pImpl(std::make_unique<Impl>(startState, buffer, commandManager, undoHandler)){}
 
 StateContext::~StateContext() = default;
 
-void StateContext::Update(std::string_view input){
+void StateContext::Update(const std::string& input){
     pImpl->Update(input);
 }
 
@@ -92,10 +74,10 @@ void StateContext::ChangeState(const std::string_view state){
     pImpl->ChangeState(state);
 }
 
-std::string StateContext::CurrentStateName(){
-    return pImpl->CurrentStateName();
+void StateContext::AddState(const IEditorState& stateType, std::string* stateName){
+    pImpl->AddState(stateType, stateName);
 }
 
-void StateContext::ChangeSaveCallback(function<void()> saveBuffer){
-    pImpl->ChangeSaveCallback(saveBuffer);
+std::string StateContext::CurrentStateName(){
+    return pImpl->CurrentStateName();
 }

@@ -1,5 +1,5 @@
 #include <cctype>
-#include <ncurses.h>
+#include <memory>
 
 #include "editorstates.h"
 #include "editorconstants.h"
@@ -14,13 +14,13 @@ constexpr string InsertState::StateName() const{
 }
 
 void InsertState::OnEnter(){
-    insertModeMutator = mutationManager.CreateMutation<InsertModeMutator>();
+    insertModeMutator = mutationManager->CreateMutation<InsertModeMutator>();
     actions
     .AddAction("\x1b", [this](){
         nextState = Constants::NormalState;
     })
     .AddAction({127}, [this](){
-        if(cursor.IsCursorAtBeginningOfLine()){
+        if(cursor->IsCursorAtBeginningOfLine()){
             insertModeMutator->DoAction<DeleteLineAction>();
         }
         else
@@ -33,26 +33,25 @@ void InsertState::OnEnter(){
         insertModeMutator->DoAction<NewLineAction>();
     })
     .AddAction({10}, [this](){ 
-        cursor.GotoNextLine();
+        cursor->GotoNextLine();
     })
     .AddAction({11}, [this](){ 
-        cursor.GotoPreviousLine();
+        cursor->GotoPreviousLine();
     })
     .AddAction({8}, [this](){ 
-        cursor.MoveCursorLeft();
+        cursor->MoveCursorLeft();
     })
     .AddAction({12}, [this](){ 
-        cursor.MoveCursorRight();
+        cursor->MoveCursorRight();
     })
     .AddAction("\t", [this](){
         for(int i = 0; i < 4; i++){
             insertModeMutator->DoAction<InsertCharacterAction>(static_cast<char>(' '));
         }
-    });
-    
+    });    
 }
 
-void InsertState::OnUpdate(){
+void InsertState::OnUpdate(const std::string& input){
     nextState = StateName();
 
     for(const char c : input){
@@ -71,4 +70,11 @@ void InsertState::Transition(){
     if(nextState != StateName()){
         SwitchState(nextState);
     }
+}
+std::shared_ptr<Editor::States::IEditorState> InsertState::InitalizeNew(
+    std::function<void(std::string_view)> switchState,
+    std::shared_ptr<Editor::IEditableCursorCommands> cursor, 
+    std::shared_ptr<Editor::Mutators::MutatorManager> mutationManager,
+    std::shared_ptr<Editor::Mutators::UndoHandler> undoHandler) const{
+        return std::make_shared<InsertState>(this->requestBus, switchState, cursor, mutationManager, undoHandler);
 }
