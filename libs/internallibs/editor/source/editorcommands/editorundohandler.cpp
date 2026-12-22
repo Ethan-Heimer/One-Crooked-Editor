@@ -1,4 +1,5 @@
 #include "editormutations/editorundohandler.h"
+#include "ieditormutatorbehavior.h"
 
 #include <memory>
 #include <stack>
@@ -11,17 +12,17 @@ struct UndoHandler::Impl{
      * Todo: Make undo Tree one day
      */
 
-    stack<Mutator> undoStack;
-    stack<Mutator> redoStack;
+    stack<std::shared_ptr<IUndoable>> undoStack;
+    stack<std::shared_ptr<IUndoable>> redoStack;
 
     void Undo(){
         if(undoStack.empty())
             return;
 
-        Mutator command = std::move(undoStack.top());
+        auto command = std::move(undoStack.top());
         undoStack.pop();
 
-        command.Undo();
+        command->Undo();
         redoStack.push(std::move(command));
     }
 
@@ -29,14 +30,14 @@ struct UndoHandler::Impl{
         if(redoStack.empty())
             return;
 
-        Mutator command = std::move(redoStack.top());
+        auto command = std::move(redoStack.top());
         redoStack.pop();
 
-        command.Do();
+        command->Redo();
         undoStack.push(std::move(command)); 
     }
 
-    void AddMutator(Mutator command){
+    void AddUndoable(std::shared_ptr<IUndoable> command){
         undoStack.push(std::move(command));
         redoStack = {};
     }
@@ -45,14 +46,14 @@ struct UndoHandler::Impl{
 UndoHandler::UndoHandler() : pImpl(std::make_unique<Impl>()){};
 UndoHandler::~UndoHandler() = default;
 
-void UndoHandler::UndoMutator(){
+void UndoHandler::Undo(){
     pImpl->Undo();
 }
 
-void UndoHandler::RedoMutator(){
+void UndoHandler::Redo(){
     pImpl->Redo();
 }
 
-void UndoHandler::AddMutator(Mutator command){
-    pImpl->AddMutator(std::move(command));
+void UndoHandler::AddUndoable(std::shared_ptr<IUndoable> command){
+    pImpl->AddUndoable(std::move(command));
 }

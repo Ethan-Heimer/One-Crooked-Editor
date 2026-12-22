@@ -4,10 +4,6 @@
 #include "systemtypes.hpp"
 #include "systemmanagerevents.hpp"
 
-#include "configevents.hpp"
-#include "configconstants.hpp"
-
-#include <cstddef>
 #include <memory>
 
 using namespace CrookedEditor::API;
@@ -19,28 +15,6 @@ class SystemTest : public ISystem{
         void Start() override{}
 
         bool Update() override{
-            counter++; 
-
-            if(counter == 5000){
-                auto res = SendRequest<ConfigGetValue>(TextEditorID);
-                if(!res.has_value())
-                    return true;
-
-                SystemID editorId = 0;
-                editorId = std::get<size_t>(res.value());
-
-                auto _ = SendRequest<SystemManagerSleepSystem>(editorId);
-            } else if(counter == 10000){
-                auto res = SendRequest<ConfigGetValue>(TextEditorID);
-                if(!res.has_value())
-                    return true;
-
-                SystemID editorId = 0;
-                editorId = std::get<size_t>(res.value());
-
-                auto _ = SendRequest<SystemManagerWakeSystem>(editorId);
-            }
-                
             return true;
         }
 

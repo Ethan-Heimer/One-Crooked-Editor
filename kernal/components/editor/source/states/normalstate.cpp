@@ -39,14 +39,14 @@ void NormalState::OnEnter(){
         nextState = Constants::InsertState;
     })
     .AddAction("o", [this](){ 
-        mutationManager->DoMutation<NewLineMutator>();
+        mutationManager->DoNewMutation<NewLineMutator>();
         nextState = Constants::InsertState;
     })
     .AddAction("u", [this](){ 
-        undoHandler->UndoMutator();
+        undoHandler->Undo();
     })
     .AddAction("r", [this](){ 
-        undoHandler->RedoMutator();
+        undoHandler->Redo();
     })
     .AddAction(":w", [this](){ 
         auto _ = requestBus.SendRequest<API::EditorSaveBuffer>();
@@ -56,7 +56,6 @@ void NormalState::OnEnter(){
     })
     .AddAction(":wq", [this](){ 
         auto _ = requestBus.SendRequest<API::RuntimeQuit>();
-        _ = requestBus.SendRequest<API::EditorSaveBuffer>();
     });
 }
 
@@ -72,11 +71,3 @@ void NormalState::Transition(){
         SwitchState(nextState);
     }
 };
-
-std::shared_ptr<Editor::States::IEditorState> NormalState::InitalizeNew(
-    std::function<void(std::string_view)> switchState,
-    std::shared_ptr<Editor::IEditableCursorCommands> cursor, 
-    std::shared_ptr<Editor::Mutators::MutatorManager> mutationManager,
-    std::shared_ptr<Editor::Mutators::UndoHandler> undoHandler) const{
-        return std::make_shared<NormalState>(this->requestBus, switchState, cursor, mutationManager, undoHandler);
-}

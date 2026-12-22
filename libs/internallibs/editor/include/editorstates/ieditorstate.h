@@ -16,22 +16,22 @@ namespace Editor::States{
         public:
             IEditorState() : BaseStateType([](std::string_view){}){};
 
-            IEditorState(std::function<void(std::string_view)> switchState,
+            void Initalize(std::function<void(std::string_view)> switchState,
                     std::shared_ptr<IEditableCursorCommands> cursor, 
                     std::shared_ptr<Mutators::MutatorManager> mutationManager,
-                    std::shared_ptr<Mutators::UndoHandler> undoHandler)
-                : BaseStateType(switchState), cursor(cursor), 
-                mutationManager(mutationManager), undoHandler(undoHandler){}
+                    std::shared_ptr<Mutators::UndoHandler> undoHandler) {
 
-            bool IsInitialized(){
+                this->SwitchState = switchState;
+                this->cursor = cursor;
+                this->mutationManager = mutationManager;
+                this->undoHandler = undoHandler;
+            };
+
+            bool IsInitalized(){
                 return cursor && mutationManager && undoHandler;
             }
 
-            virtual std::shared_ptr<IEditorState> InitalizeNew(
-                    std::function<void(std::string_view)> switchState,
-                    std::shared_ptr<IEditableCursorCommands> cursor, 
-                    std::shared_ptr<Mutators::MutatorManager> mutationManager,
-                    std::shared_ptr<Mutators::UndoHandler> undoHandler) const = 0;
+
         protected:
             std::shared_ptr<IEditableCursorCommands> cursor;
             std::shared_ptr<Mutators::MutatorManager> mutationManager;

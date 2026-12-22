@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ieditable.h>
-#include "editormutatortype.h"
+#include "ieditable.h"
 #include "editorundohandler.h"
 #include "ieditormutatorbehavior.h"
+#include <memory>
 
 namespace Editor::Mutators {
     class MutatorManager {
@@ -11,35 +11,25 @@ namespace Editor::Mutators {
             MutatorManager(IEditable& buffer, UndoHandler& undoHandler) 
                 : buffer(buffer), undoHandler(undoHandler){};
 
-            template<typename T, typename... U>
-            requires std::is_base_of_v<IMutatorBehavior, T> 
-            T* CreateMutation(U... args){
-                auto addToUndo = [this](Mutator command){
-                    this->undoHandler.AddMutator(std::move(command));
-                };
-
-                Mutator command{addToUndo, T{buffer, args...}};
-                T* ptr = static_cast<T*>(command.PtrToBehavior());
-                this->undoHandler.AddMutator(std::move(command));
-
-                return ptr;
+            template<typename T>
+            std::shared_ptr<T> CreateMutation(){
+                return std::make_shared<T>(buffer);
             }
 
-            template<typename T, typename... U>
-            requires std::is_base_of_v<IMutatorBehavior, T> 
-            void DoMutation(U... args){
-                auto addToUndo = [this](Mutator command){
-                    this->undoHandler.AddMutator(std::move(command));
-                };
+            template<typename... U>
+            void DoMutation(std::shared_ptr<IMutatorBehavior<U...>> command, U&&... args){
+                command->Do(std::forward<U>(args)...);
+                this->undoHandler.AddUndoable(std::move(command));
+            }
 
-                Mutator command{addToUndo, T{buffer, args...}};
-                command.Do();
-
-                this->undoHandler.AddMutator(std::move(command));
+            template<typename M, typename... U>
+            void DoNewMutation(U&&... args){
+                std::shared_ptr<IMutatorBehavior<U...>> command = CreateMutation<M>();
+                DoMutation(command, std::forward<U>(args)...);
             }
 
         private:
-            IEditable& buffer;
+            Editor::IEditable& buffer;
             UndoHandler& undoHandler;
     };
 }

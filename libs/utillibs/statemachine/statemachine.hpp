@@ -12,9 +12,11 @@ namespace StateMachines{
     class StateMachine{
         public:
             StateMachine(){};
+
             StateMachine(std::shared_ptr<State> startState) 
                 : currentState(startState){
-                currentState->OnEnter();
+                if(startState)
+                    currentState->OnEnter();
             }
 
             std::expected<void, std::string> SwitchState(std::shared_ptr<State> newState){

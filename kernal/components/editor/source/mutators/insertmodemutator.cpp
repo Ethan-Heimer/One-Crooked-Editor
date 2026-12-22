@@ -131,7 +131,6 @@ std::unique_ptr<ActionToken> DeleteLineAction::Clone() const{
 InsertModeMutator::InsertModeMutator(Editor::IEditable& editable) 
     : IMutatorBehavior(editable){};
 
-// this is copied twice: I think this is because of the type erosion
 InsertModeMutator::InsertModeMutator(const InsertModeMutator& other) : IMutatorBehavior(other){
     for(size_t i = 0; i < other.undoStack.size(); i++){
         this->undoStack.push_back(other.undoStack[i]->Clone());
@@ -142,7 +141,11 @@ InsertModeMutator::InsertModeMutator(InsertModeMutator&& other) : IMutatorBehavi
     undoStack = std::move(other.undoStack);
 }
 
-void InsertModeMutator::Do(){
+void InsertModeMutator::Do(const ActionToken& token){
+    undoStack.insert(undoStack.begin(), token.Clone());
+}
+
+void InsertModeMutator::Redo(){
     if(undoStack.size() == 0)
         return;
 

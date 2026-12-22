@@ -64,17 +64,11 @@ void InsertState::OnUpdate(const std::string& input){
 }
 
 void InsertState::OnExit(){
+    undoHandler->AddUndoable(insertModeMutator);
 }
 
 void InsertState::Transition(){
     if(nextState != StateName()){
         SwitchState(nextState);
     }
-}
-std::shared_ptr<Editor::States::IEditorState> InsertState::InitalizeNew(
-    std::function<void(std::string_view)> switchState,
-    std::shared_ptr<Editor::IEditableCursorCommands> cursor, 
-    std::shared_ptr<Editor::Mutators::MutatorManager> mutationManager,
-    std::shared_ptr<Editor::Mutators::UndoHandler> undoHandler) const{
-        return std::make_shared<InsertState>(this->requestBus, switchState, cursor, mutationManager, undoHandler);
 }

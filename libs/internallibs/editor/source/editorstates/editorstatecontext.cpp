@@ -14,36 +14,33 @@ using namespace Mutators;
 
 struct StateContext::Impl{
     public:
-        Impl(const IEditorState& startState, std::shared_ptr<IEditable> buffer, std::shared_ptr<MutatorManager> commandManager,
+        Impl(std::shared_ptr<IEditable> buffer, std::shared_ptr<MutatorManager> commandManager,
                 std::shared_ptr<UndoHandler> undoHandler) 
-            : buffer(buffer), commandManager(commandManager), 
-            undoHandler(undoHandler){
-                std::string stateName;
-                AddState(startState, &stateName);
+            : buffer(buffer), commandManager(commandManager), undoHandler(undoHandler){}; 
 
-                std::shared_ptr<IEditorState> startingState = states[stateName];
-                stateMachine = StateMachine<IEditorState>{startingState};
-            }; 
+        void AddState(std::shared_ptr<IEditorState> state, std::string* stateName){
+            state->Initalize([this](std::string_view stateName){this->ChangeState(stateName);}, 
+                    buffer, commandManager, undoHandler);
 
-        void AddState(const IEditorState& stateType, std::string* stateName){
-            std::shared_ptr<IEditorState> newState 
-                = stateType.InitalizeNew(
-                        [this](std::string_view stateName){this->ChangeState(stateName);}, 
-                        buffer, commandManager, undoHandler);
+            if(!stateMachine.CurrentState())
+                stateMachine = StateMachine<IEditorState>{state};
 
-            std::string name = newState->StateName();
-            states[newState->StateName()] = std::move(newState);
+            std::string name = state->StateName();
+            states[name] = std::move(state);
 
             if(stateName != nullptr)
                 *stateName = name;
         }
 
         void Update(const std::string& input){
-            auto _ = stateMachine.Update(input);
+            if(auto currentState = stateMachine.CurrentState(); 
+                    currentState && currentState->IsInitalized())
+                auto _ = stateMachine.Update(input);
         }
         
         void ChangeState(std::string_view state){
-            auto _ = stateMachine.SwitchState(states[state.data()]);
+            if(states.contains(state.data()))
+                auto _ = stateMachine.SwitchState(states[state.data()]);
         }
 
         std::string CurrentStateName(){
@@ -59,10 +56,10 @@ struct StateContext::Impl{
         std::shared_ptr<UndoHandler> undoHandler;
 };
 
-StateContext::StateContext(const IEditorState& startState, std::shared_ptr<IEditable> buffer, 
+StateContext::StateContext(std::shared_ptr<IEditable> buffer, 
         std::shared_ptr<Mutators::MutatorManager> commandManager, 
         std::shared_ptr<Mutators::UndoHandler> undoHandler) 
-    : pImpl(std::make_unique<Impl>(startState, buffer, commandManager, undoHandler)){}
+    : pImpl(std::make_unique<Impl>(buffer, commandManager, undoHandler)){}
 
 StateContext::~StateContext() = default;
 
@@ -74,8 +71,8 @@ void StateContext::ChangeState(const std::string_view state){
     pImpl->ChangeState(state);
 }
 
-void StateContext::AddState(const IEditorState& stateType, std::string* stateName){
-    pImpl->AddState(stateType, stateName);
+void StateContext::AddState(std::shared_ptr<IEditorState> state, std::string* stateName){
+    pImpl->AddState(state, stateName);
 }
 
 std::string StateContext::CurrentStateName(){

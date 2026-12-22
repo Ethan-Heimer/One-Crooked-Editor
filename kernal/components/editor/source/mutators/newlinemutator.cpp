@@ -6,7 +6,7 @@ using namespace CrookedEditor::Mutators;
 using namespace Editor::Mutators;
 
 NewLineMutator::NewLineMutator(Editor::IEditable& buffer) 
-    : Editor::Mutators::IMutatorBehavior(buffer){
+    : Editor::Mutators::IMutatorBehavior<>(buffer){
     lineNumber = buffer.GetCurrentLineNumber();
 };
 
@@ -29,4 +29,8 @@ void NewLineMutator::Undo(){
     buffer.GotoLine(lineNumber + 1);
     buffer.DeleteLine(nullptr);
     buffer.GotoLine(lineNumber);
+}
+
+void NewLineMutator::Redo(){
+    Do();
 }

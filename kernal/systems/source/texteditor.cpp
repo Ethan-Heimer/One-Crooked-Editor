@@ -3,12 +3,10 @@
 
 #include "configconstants.hpp"
 #include "configevents.hpp"
-#include "editorconstants.h"
 #include "editorevents.hpp"
 #include "rendererevents.hpp"
 #include "requestbus.hpp"
 #include "resultbatch.hpp"
-#include "runtimeevents.hpp"
 #include "inputevents.hpp"
 
 #include "rendereditorcommand.hpp"
@@ -68,9 +66,10 @@ struct TextEditor::Impl{
                 context->SaveBuffer();
         });
 
-        context = std::make_unique<EditorContext>(BufferFileInterpreter{},
-                NormalState{*textEditor.requestBus}, fileName);
-        context->stateContext->AddState(InsertState{*textEditor.requestBus}, nullptr);
+        context = std::make_unique<EditorContext>(BufferFileInterpreter{}, fileName);
+
+        context->stateContext->AddState<NormalState>(nullptr, *textEditor.requestBus);
+        context->stateContext->AddState<InsertState>(nullptr, *textEditor.requestBus);
 
         batch = textEditor.ListenForEvent<API::InputCaptured>(inputListener);
         textEditor.LogBatch(batch);
@@ -85,11 +84,6 @@ struct TextEditor::Impl{
 
         context->Update(std::move(inputStream.str()));
         inputStream.str("");
-
-        if(context->quit){
-            batch = textEditor.SendRequest<API::RuntimeQuit>();
-            batch = textEditor.SendRequest<API::RuntimeLog>("Quit From Editor");
-        }
 
         auto response = textEditor.SendRequest<API::TermGetSize>();
         std::pair<int, int> size;

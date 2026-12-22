@@ -10,12 +10,17 @@
 namespace Editor::States{
     class StateContext final{
         public:
-            StateContext(const IEditorState& startState, std::shared_ptr<IEditable> buffer,
+            StateContext(std::shared_ptr<IEditable> buffer,
                     std::shared_ptr<Mutators::MutatorManager> commandManager, 
                     std::shared_ptr<Mutators::UndoHandler> undoHandler);
             ~StateContext();
 
-            void AddState(const IEditorState& stateType, std::string* stateName);
+            template<typename S, typename... Args>
+            void AddState(std::string* stateName, Args&&... args){
+                AddState(std::make_shared<S>(std::forward<Args>(args)...), stateName);
+            }
+
+            void AddState(std::shared_ptr<IEditorState> state, std::string* stateName);
             void ChangeState(std::string_view name);
 
             void Start();
@@ -24,6 +29,7 @@ namespace Editor::States{
             std::string CurrentStateName(); 
 
             private:
+
                 struct Impl;
                 std::unique_ptr<Impl> pImpl;
     };

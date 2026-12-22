@@ -1,20 +1,16 @@
 #pragma once
 
 #include "ieditable.h"
-#include <functional>
 #include <memory>
 namespace Editor::Mutators{
     class Mutator final{
         public:
             template<typename T>
-            Mutator(std::function<void(Mutator)> addToUndo, T&& value) 
-            : impl(std::make_unique<Model<T>>(std::move(value))), addToUndo(addToUndo){}
+            Mutator(T&& value) 
+            : impl(std::make_unique<Model<T>>(std::forward<T>(value))){}
 
             Mutator(Mutator&& other){
                 impl = std::move(other.impl);
-                addToUndo = other.addToUndo;
-
-                other.addToUndo = {};
             }
 
             void Undo(){
@@ -47,7 +43,7 @@ namespace Editor::Mutators{
             template<typename T>
             struct Model : Contract{
                 T value;
-                Model(T&& value) : value(std::move(value)) {}
+                Model(T&& value) : value(std::forward<T>(value)) {}
 
                 void Do() override{
                     value.Do();
@@ -58,7 +54,7 @@ namespace Editor::Mutators{
                 }
 
                 Mutator Copy(const Mutator& other) const override{
-                    return Mutator{other.addToUndo, T{value}};
+                    return Mutator{T{value}};
                 }
 
                 void* GetPtrToBehavior() override{
@@ -67,8 +63,6 @@ namespace Editor::Mutators{
             };
 
             std::unique_ptr<Contract> impl;
-
-            std::function<void(Mutator command)> addToUndo;
             std::weak_ptr<IEditable> buffer;
     };
 }

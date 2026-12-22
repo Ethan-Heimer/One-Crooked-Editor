@@ -1,8 +1,9 @@
 #pragma once
 
-#include "editormutations/ieditormutatorbehavior.h"
+#include "ieditormutatorbehavior.h"
 #include "ieditable.h"
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace CrookedEditor::Mutators {
@@ -74,7 +75,7 @@ namespace CrookedEditor::Mutators {
         std::unique_ptr<ActionToken> Clone() const override;
     };
 
-    class InsertModeMutator : public Editor::Mutators::IMutatorBehavior {
+    class InsertModeMutator : public Editor::Mutators::IMutatorBehavior<const ActionToken&> {
         public:
             InsertModeMutator(Editor::IEditable& editable);
             InsertModeMutator(const InsertModeMutator& other);
@@ -82,12 +83,12 @@ namespace CrookedEditor::Mutators {
  
             template<typename T, typename... U>
             void DoAction(U... args){
-                std::unique_ptr<ActionToken> action = std::make_unique<T>(buffer, args...);
-                undoStack.insert(undoStack.begin(), std::move(action));
+                Do(T{buffer, std::forward<U>(args)...});
             }
 
-            void Do() override;
+            void Do(const ActionToken& token) override;
             void Undo() override;
+            void Redo() override;
 
         private:
             std::vector<std::unique_ptr<ActionToken>> undoStack{};

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <memory>
-#include "editormutatortype.h"
+#include "ieditormutatorbehavior.h"
 
 namespace Editor::Mutators {
     class UndoHandler final{
@@ -9,10 +9,10 @@ namespace Editor::Mutators {
             UndoHandler();
             ~UndoHandler();
 
-            void AddMutator(Mutator command);
+            void AddUndoable(std::shared_ptr<IUndoable> undoable);
 
-            void UndoMutator();
-            void RedoMutator(); 
+            void Undo();
+            void Redo(); 
 
         private:
             struct Impl;

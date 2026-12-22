@@ -7,7 +7,6 @@
 #include "editorundohandler.h"
 #include "ieditable.h"
 #include "editormutatormanager.h"
-#include "ieditorstate.h"
 
 namespace Editor{
     class EditorContext{
@@ -20,11 +19,8 @@ namespace Editor{
 
             std::shared_ptr<IEditable> buffer;
 
-            bool quit = false;
-
             EditorContext(){};
-            EditorContext(FileHandling::FileHandler&& fileHandler, const States::IEditorState& startState, 
-                    std::string fileName);
+            EditorContext(FileHandling::FileHandler&& fileHandler, std::string fileName);
 
             EditorContext(const EditorContext& other) = delete;
             EditorContext(EditorContext&& other);
