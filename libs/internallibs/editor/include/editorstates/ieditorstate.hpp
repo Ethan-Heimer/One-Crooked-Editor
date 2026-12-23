@@ -4,6 +4,7 @@
 #include <memory>
 #include <string_view>
 
+#include "editoractiontree.h"
 #include "editormutatormanager.h"
 #include "ieditablecursorcommands.h"
 #include "editormutations/editorundohandler.h"
@@ -14,23 +15,16 @@ namespace Editor::States{
 
     class IEditorState : public BaseStateType{
         public:
+            Actions::ActionTree actions;
             IEditorState() : BaseStateType([](std::string_view){}){};
 
             void Initalize(std::function<void(std::string_view)> switchState,
                     std::shared_ptr<IEditableCursorCommands> cursor, 
                     std::shared_ptr<Mutators::MutatorManager> mutationManager,
-                    std::shared_ptr<Mutators::UndoHandler> undoHandler) {
+                    std::shared_ptr<Mutators::UndoHandler> undoHandler);
 
-                this->SwitchState = switchState;
-                this->cursor = cursor;
-                this->mutationManager = mutationManager;
-                this->undoHandler = undoHandler;
-            };
-
-            bool IsInitalized(){
-                return cursor && mutationManager && undoHandler;
-            }
-
+            bool IsInitalized();
+            void AddAction(const std::string& input, Actions::Action&& action);
 
         protected:
             std::shared_ptr<IEditableCursorCommands> cursor;

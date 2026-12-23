@@ -1,6 +1,6 @@
 #include "editorstatecontext.h"
 #include "ieditable.h"
-#include "ieditorstate.h"
+#include "ieditorstate.hpp"
 #include "statemachine.hpp"
 
 #include <functional>
@@ -47,6 +47,17 @@ struct StateContext::Impl{
             return stateMachine.CurrentState()->StateName();
         }
 
+        std::expected<void, std::string> AddActionToState(const std::string& name, 
+                const std::string& input, std::function<void()> action){
+            if(!states.contains(name))
+                return std::unexpected("State Does Not Exist");
+                
+            std::shared_ptr<IEditorState> state = states[name];
+            state->AddAction(input, action);
+
+            return {};
+        };
+
     private:
         std::map<std::string, std::shared_ptr<IEditorState>> states;
         StateMachine<IEditorState> stateMachine{};
@@ -73,6 +84,10 @@ void StateContext::ChangeState(const std::string_view state){
 
 void StateContext::AddState(std::shared_ptr<IEditorState> state, std::string* stateName){
     pImpl->AddState(state, stateName);
+}
+std::expected<void, std::string> StateContext::AddActionToState(const std::string& name, 
+    const std::string& input, std::function<void()> action){
+    return pImpl->AddActionToState(name, input, action);
 }
 
 std::string StateContext::CurrentStateName(){

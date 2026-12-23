@@ -40,6 +40,10 @@ EditorContext& EditorContext::operator=(EditorContext&& other){
     return *this;
 }
 
+bool EditorContext::IsInitalized() const{
+    return undoHandler && mutationManager && stateContext && buffer;
+}
+
 void EditorContext::Update(const std::string& input){
     this->stateContext->Update(input);
 }
@@ -50,4 +54,9 @@ std::string EditorContext::CurrentModeName(){
 
 void EditorContext::SaveBuffer(){
     this->fileHandler.SaveToFile(*buffer);
+}
+
+std::expected<void, std::string> EditorContext::AddActionToState(const std::string& name,
+    const std::string& input, std::function<void()> action){
+    return stateContext->AddActionToState(name, input, action);
 }

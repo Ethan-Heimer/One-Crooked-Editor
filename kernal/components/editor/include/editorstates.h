@@ -1,10 +1,8 @@
 #pragma once
 
-#include "editoractiontree.h"
 #include "insertmutator.hpp"
-#include "ieditorstate.h"
+#include "ieditorstate.hpp"
 #include "requestbus.hpp"
-#include <functional>
 #include <memory>
 
 #define NewEditorState(Name) \
@@ -23,7 +21,6 @@ namespace CrookedEditor::States{
             EditorState(Events::RequestBus& requestBus) : requestBus(requestBus){};
 
             std::string nextState{};
-            Editor::Actions::ActionTree actions{};
             Events::RequestBus& requestBus;
     };
 

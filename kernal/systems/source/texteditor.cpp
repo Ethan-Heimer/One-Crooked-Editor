@@ -3,7 +3,9 @@
 
 #include "configconstants.hpp"
 #include "configevents.hpp"
+#include "editorconstants.h"
 #include "editorevents.hpp"
+#include "editorstates.h"
 #include "rendererevents.hpp"
 #include "requestbus.hpp"
 #include "resultbatch.hpp"
@@ -13,10 +15,10 @@
 #include "ringbuffer.hpp"
 
 #include "editorcontext.h"
-#include "editorstates.h"
 #include "editorvisualstate.hpp"
 #include "isystem.hpp"
 
+#include "runtimeevents.hpp"
 #include "systemterminatereasons.hpp"
 
 #include "inputconstants.hpp"
@@ -28,7 +30,6 @@
 
 using namespace CrookedEditor::Systems;
 using namespace CrookedEditor::Buffers;
-using namespace CrookedEditor::States;
 
 using namespace Editor;
 using namespace Editor::States;
@@ -41,7 +42,7 @@ struct TextEditor::Impl{
     TextEditorVisualState visualState{};
 
     std::string fileName;
-    std::unique_ptr<EditorContext> context;
+    EditorContext context;
 
     Queues::RingBuffer<int, 256> inputBuffer;
 
@@ -62,27 +63,34 @@ struct TextEditor::Impl{
         }
 
         batch = textEditor.AddRequest<API::EditorSaveBuffer>([this](){
-            if(context)
-                context->SaveBuffer();
+            if(context.IsInitalized())
+                context.SaveBuffer();
         });
 
-        context = std::make_unique<EditorContext>(BufferFileInterpreter{}, fileName);
+        context = EditorContext{BufferFileInterpreter{}, fileName};
 
-        context->stateContext->AddState<NormalState>(nullptr, *textEditor.requestBus);
-        context->stateContext->AddState<InsertState>(nullptr, *textEditor.requestBus);
+        context.AddState<States::NormalState>(nullptr, *textEditor.requestBus);
+        context.AddState<States::InsertState>(nullptr, *textEditor.requestBus);
+
+        context.AddActionToState(Constants::NormalState, "db", [this](){
+            textEditor.SendRequest<API::RuntimeLog>("Custom Action!!");
+        });
 
         batch = textEditor.ListenForEvent<API::InputCaptured>(inputListener);
         textEditor.LogBatch(batch);
     }
 
     bool Update(){
+        if(!context.IsInitalized())
+            return true;
+
         int key;
         while(inputBuffer.Consume(key)){
             if(key != API::NoInput)
                 inputStream << static_cast<char>(key);
         }
 
-        context->Update(std::move(inputStream.str()));
+        context.Update(std::move(inputStream.str()));
         inputStream.str("");
 
         auto response = textEditor.SendRequest<API::TermGetSize>();
@@ -90,7 +98,7 @@ struct TextEditor::Impl{
         if(response.has_value())
             size = response.value();
  
-        Renderer::RenderEditorCommand renderEditorCommand{*context->buffer, visualState, size.first, size.second};
+        Renderer::RenderEditorCommand renderEditorCommand{*context.buffer, visualState, size.first, size.second};
         batch = textEditor.SendRequest<API::PublishRenderCommand>(std::move(renderEditorCommand));
         textEditor.LogBatch(batch);
 

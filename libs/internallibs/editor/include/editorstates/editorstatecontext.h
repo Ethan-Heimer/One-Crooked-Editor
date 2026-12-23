@@ -1,11 +1,12 @@
 #pragma once
 
+#include <expected>
 #include <memory>
 #include <string_view>
 
 #include "ieditable.h"
-#include "editormutations/editormutatormanager.h"
-#include "ieditorstate.h"
+#include "editormutatormanager.h"
+#include "ieditorstate.hpp"
 
 namespace Editor::States{
     class StateContext final{
@@ -15,11 +16,6 @@ namespace Editor::States{
                     std::shared_ptr<Mutators::UndoHandler> undoHandler);
             ~StateContext();
 
-            template<typename S, typename... Args>
-            void AddState(std::string* stateName, Args&&... args){
-                AddState(std::make_shared<S>(std::forward<Args>(args)...), stateName);
-            }
-
             void AddState(std::shared_ptr<IEditorState> state, std::string* stateName);
             void ChangeState(std::string_view name);
 
@@ -27,6 +23,8 @@ namespace Editor::States{
             void Update(const std::string& input);
 
             std::string CurrentStateName(); 
+            std::expected<void, std::string> AddActionToState(const std::string& name, 
+                    const std::string& input, std::function<void()> action);
 
             private:
 
